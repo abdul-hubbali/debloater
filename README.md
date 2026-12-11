@@ -84,6 +84,8 @@ Demo mode never starts ADB and applying changes is disabled. Start without
 ## The workflow
 
 1. **Connect** — Detect ADB, plug in the phone, unlock it and allow USB debugging.
+   When one phone is connected it is selected automatically. Press **Use this
+   phone** and the read-only scan starts right away.
 2. **Scan** — Read-only. The tool records device identity, installed packages,
    protected roles, storage, RAM, battery and app state, then downloads the
    public UAD-ng list and builds a review plan.
@@ -154,6 +156,13 @@ when it is unavailable.
 
 **adb is not detected.** Install platform-tools, then use **Use a custom path**.
 Linux usually needs `sudo apt install adb`.
+
+**Use this phone does nothing.** Check the version badge in the top bar; it
+should read `v1.0.2` or newer. If it does not, pull the latest `deboater` branch
+and restart the terminal running Debloater, then reload the page. If you have two
+phones or a wireless-debugging entry in the list, click the radio button next to
+the right phone first. Any error is shown in the red banner and under the device
+list.
 
 **The phone appears as `unauthorized`.** Unlock it, tap **Allow** on the USB
 debugging prompt, then detect again.

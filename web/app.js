@@ -359,6 +359,24 @@
       }).join("");
     }
 
+    // If the backend already picked a phone, the radio is checked. When it has
+    // not (for example an older state payload), pre-select the only ready phone
+    // so "Use this phone" always has a serial to send.
+    if (!list.querySelector('input[name="phone"]:checked')) {
+      const readySerials = devices
+        .filter((device) => device.state === "device" && device.serial)
+        .map((device) => device.serial);
+      if (readySerials.length === 1) {
+        const input = Array.from(list.querySelectorAll('input[name="phone"]'))
+          .find((entry) => entry.value === readySerials[0]);
+        if (input) {
+          input.checked = true;
+          const label = input.closest(".device-choice");
+          if (label) label.classList.add("selected");
+        }
+      }
+    }
+
     const connected = !!state.serial;
     const devicePill = $("devicePill");
     devicePill.textContent = connected ? "connected" : devices.length ? "not selected" : "not connected";
@@ -805,18 +823,54 @@
   }
 
   async function connectPhone() {
-    const chosen = document.querySelector('input[name="phone"]:checked');
+    let chosen = document.querySelector('input[name="phone"]:checked');
+    if (!chosen) {
+      const ready = ((state && state.devices) || []).filter((device) => device.state === "device" && device.serial);
+      if (ready.length === 1) {
+        chosen = Array.from(document.querySelectorAll('input[name="phone"]'))
+          .find((input) => input.value === ready[0].serial) || null;
+        if (chosen) {
+          chosen.checked = true;
+          const label = chosen.closest(".device-choice");
+          if (label) label.classList.add("selected");
+        }
+      }
+    }
     try {
-      await post("/api/connect", { serial: chosen ? chosen.value : "" });
+      const data = await post("/api/connect", { serial: chosen ? chosen.value : "" });
       await refreshState();
-      goStep("connect");
+      const connected = (data && data.state && data.state.phase === "connected")
+        || (state && (
+          state.serial ||
+          (state.devices || []).some((device) => device.selected) ||
+          state.phase === "connected"
+        ));
+      if (!connected) {
+        showBanner("The phone was not selected. Pick your phone in the list, then press Use this phone again.");
+        return;
+      }
+      showBanner("Phone connected. Scanning now…", "good");
+      await scanPhone();
     } catch (error) {
-      showBanner(error.message || String(error));
+      const message = error.message || String(error);
+      showBanner(message);
+      const hint = $("deviceHint");
+      if (hint) {
+        hint.classList.remove("hidden", "good", "warn");
+        hint.classList.add("bad");
+        hint.textContent = message;
+      }
     }
   }
 
   async function scanPhone() {
-    if (!state || !state.serial) {
+    const ready = state && (
+      state.serial ||
+      (state.devices || []).some((device) => device.selected) ||
+      state.phase === "connected" ||
+      state.phase === "scanned"
+    );
+    if (!ready) {
       showBanner("Connect a phone first.");
       return;
     }
@@ -956,6 +1010,7 @@
 
   function renderAll() {
     if (!state) return;
+    if ($("versionBadge")) $("versionBadge").textContent = state.version ? `v${state.version}` : "";
     $("sessionBadge").textContent = state.session ? `session ${state.session}` : "local session";
     $("sessionBadge").title = "Session files are saved on this computer.";
     renderConnect();

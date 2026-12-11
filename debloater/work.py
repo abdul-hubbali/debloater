@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import __version__
 from .utils import app_data_dir, write_text
 
 
@@ -275,6 +276,7 @@ class AppState:
         }
         return {
             "phase": self.phase,
+            "version": __version__,
             "started_at": self.started_at,
             "session": self.session.directory.name,
             "demo": self.demo,
