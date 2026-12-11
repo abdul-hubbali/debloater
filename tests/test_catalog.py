@@ -1,0 +1,126 @@
+"""Review-plan safety rules: what is offered and what is never offered."""
+
+from __future__ import annotations
+
+import unittest
+
+from debloater.catalog import build_plan, items_by_id, selection_ids
+from debloater.work import Session
+
+from .factory import core_uad, make_scan, plan_fixture
+
+
+def offered_packages(plan: dict) -> dict[str, dict]:
+    return {item["pkg"]: item for item in items_by_id(plan).values() if item.get("pkg")}
+
+
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.scan, self.catalog, self.plan = plan_fixture()
+
+    def test_protected_packages_are_never_offered(self):
+        offered = offered_packages(self.plan)
+        for package in (
+            "com.android.launcher3",
+            "com.google.android.dialer",
+            "com.google.android.apps.messaging",
+            "com.android.chrome",
+            "com.google.android.inputmethod.latin",
+            "com.google.android.webview",
+            "com.android.vending",
+            "com.google.android.gms",
+            "com.android.settings",
+        ):
+            self.assertNotIn(package, offered, package)
+
+    def test_unsafe_and_unknown_are_never_offered(self):
+        offered = offered_packages(self.plan)
+        self.assertNotIn("com.example.unsafe", offered)
+        self.assertNotIn("com.unknown.package", offered)
+
+    def test_group_a_feed_and_stores(self):
+        offered = offered_packages(self.plan)
+        self.assertEqual(offered["com.samsung.android.dynamiclock"]["level"], 1)
+        self.assertEqual(offered["com.samsung.android.dynamiclock"]["action"], "uninstall")
+        self.assertEqual(offered["com.sec.android.app.samsungapps"]["level"], 1)
+        self.assertEqual(offered["com.sec.android.app.samsungapps"]["action"], "mute")
+        self.assertIn("Galaxy Store", offered["com.sec.android.app.samsungapps"]["name"])
+
+    def test_everyday_apps_are_opt_in(self):
+        offered = offered_packages(self.plan)
+        for package in ("com.netflix.mediaclient", "com.example.notes", "com.google.android.apps.photos", "com.google.android.youtube"):
+            self.assertEqual(offered[package]["level"], 0, package)
+            self.assertEqual(offered[package]["risk"], "use", package)
+            self.assertIn(offered[package]["group"], {"Apps you may use", "Rarely used apps"})
+        self.assertTrue(offered["com.netflix.mediaclient"]["downloaded"])
+
+    def test_expert_is_disable_only(self):
+        offered = offered_packages(self.plan)
+        self.assertEqual(offered["com.example.expert"]["action"], "disable")
+        self.assertEqual(offered["com.example.expert"]["group"], "Expert (disable only)")
+
+    def test_dependency_of_staying_app_is_withheld(self):
+        self.assertNotIn("com.example.shared", offered_packages(self.plan))
+        self.assertTrue(any("com.example.shared" in warning or "Shared library" in warning for warning in self.plan["warnings"]))
+
+    def test_settings_and_optimize(self):
+        settings_items = items_by_id(self.plan)
+        self.assertTrue(any(item["kind"] == "setting" for item in settings_items.values()))
+        self.assertTrue(any(item["kind"] == "optimize" for item in settings_items.values()))
+
+    def test_manual_tips_exist(self):
+        manual = [item for item in items_by_id(self.plan).values() if item["kind"] == "manual"]
+        self.assertTrue(manual)
+        self.assertTrue(any("Developer options" in item["path"] for item in manual))
+
+    def test_selection_ids_excludes_manual(self):
+        ids = selection_ids(self.plan)
+        by_id = items_by_id(self.plan)
+        self.assertTrue(ids)
+        self.assertFalse(any(by_id[item_id]["kind"] == "manual" for item_id in ids))
+
+    def test_levels_are_assigned(self):
+        items = list(items_by_id(self.plan).values())
+        self.assertTrue(any(item.get("level") == 1 for item in items))
+        self.assertTrue(any(item.get("level") == 2 for item in items))
+        self.assertTrue(any(item.get("level") == 0 for item in items))
+        level_one = [item for item in items if item.get("level") == 1]
+        self.assertTrue(all(item["risk"] == "safe" for item in level_one))
+
+    def test_managed_phone_gets_blocked_warning(self):
+        scan = make_scan(["com.facebook.katana"], downloaded=[])
+        scan["management"] = {"managed": True, "owners": ["com.example.mdm"], "admins": []}
+        scan["blocked"] = "This phone is managed."
+        plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
+        self.assertTrue(plan["blocked"])
+
+    def test_no_uad_warns_and_still_offers_feed_rules(self):
+        scan = make_scan(["com.samsung.android.dynamiclock", "com.unknown.package"], downloaded=[])
+        plan = build_plan(scan, {}, {"count": 0, "source": "none"})
+        self.assertTrue(any("UAD-ng list could not be loaded" in warning for warning in plan["warnings"]))
+        self.assertIn("com.samsung.android.dynamiclock", offered_packages(plan))
+
+    def test_rollback_bootstrap_is_plain_utf8(self):
+        session = Session.create()
+        try:
+            session.append_undo({
+                "package": "com.example.one",
+                "name": "Example",
+                "action": "uninstall",
+                "restorable": True,
+                "undo_shell": ["cmd package install-existing --user 0 com.example.one"],
+            })
+            bat = (session.directory / "rollback.bat").read_bytes()
+            sh = (session.directory / "rollback.sh").read_bytes()
+            self.assertFalse(bat.startswith(b"\xef\xbb\xbf"))
+            self.assertFalse(sh.startswith(b"\xef\xbb\xbf"))
+            self.assertIn(b"\r\n", bat)
+            self.assertNotIn(b"\r\n", sh)
+            self.assertIn(b"install-existing", sh)
+        finally:
+            import shutil
+            shutil.rmtree(session.directory, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    unittest.main()

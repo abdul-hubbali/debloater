@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="debloater-token" content="__TOKEN__">
+<title>Debloater</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="28" height="28"><rect x="7" y="3" width="18" height="26" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11h8M12 16h8M12 21h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="22.5" cy="24.5" r="2.5" fill="currentColor"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">Debloater</div>
+        <div class="brand-tag">Safe Android cleanup, without the AI</div>
+        <div class="brand-credit">Made with Love by Oneplus13R group</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.3</span>
+      <span class="session-badge" id="sessionBadge" title="Session files are saved on this computer">local session</span>
+      <button class="btn ghost small" id="helpBtn" type="button">Help</button>
+      <button class="btn ghost small" id="quitBtn" type="button">Quit</button>
+    </div>
+  </header>
+
+  <nav class="stepper" id="stepper" aria-label="Progress">
+    <button class="step" data-step="connect" type="button"><span class="num">1</span><span class="label">Connect</span></button>
+    <button class="step" data-step="review" type="button"><span class="num">2</span><span class="label">Review</span></button>
+    <button class="step" data-step="apply" type="button"><span class="num">3</span><span class="label">Apply</span></button>
+    <button class="step" data-step="restart" type="button"><span class="num">4</span><span class="label">Restart &amp; test</span></button>
+    <button class="step" data-step="report" type="button"><span class="num">5</span><span class="label">Report</span></button>
+  </nav>
+
+  <div id="banner" class="banner hidden" role="alert">
+    <span id="bannerText"></span>
+    <button class="banner-close" id="bannerClose" type="button" aria-label="Dismiss">×</button>
+  </div>
+
+  <main>
+    <!-- CONNECT -->
+    <section class="panel" id="panel-connect">
+      <div class="hero">
+        <div>
+          <h1>Clean up your phone, carefully.</h1>
+          <p class="lead">This tool replaces the AI prompt with a local web app. It reads your phone over ADB, checks every app against the community UAD-ng list, and waits for your approval. Nothing is uploaded.</p>
+        </div>
+        <div class="hero-note">
+          <strong>Before you start</strong>
+          <ul>
+            <li>Back up photos and important data.</li>
+            <li>Charge the phone above 50%.</li>
+            <li>Use a data-capable USB cable.</li>
+            <li>Do not use this on a work or school phone.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="grid two">
+        <article class="card">
+          <div class="card-head">
+            <h2>1. ADB connection</h2>
+            <span class="pill" id="adbPill">not checked</span>
+          </div>
+          <div id="adbBox" class="stack">
+            <p class="muted">ADB is Google's official tool for talking to your phone over USB.</p>
+            <div class="row-actions">
+              <button class="btn primary" id="detectBtn" type="button">Detect ADB</button>
+              <button class="btn ghost" id="pathToggle" type="button">Use a custom path</button>
+            </div>
+            <div id="pathBox" class="hidden">
+              <label class="field-label" for="adbPath">Full path to adb</label>
+              <div class="input-row">
+                <input id="adbPath" type="text" placeholder="C:\platform-tools\adb.exe or /usr/bin/adb" autocomplete="off" spellcheck="false">
+                <button class="btn" id="savePathBtn" type="button">Save</button>
+              </div>
+            </div>
+            <div id="adbStatus" class="status-box hidden"></div>
+            <details class="help-details">
+              <summary>ADB is not installed</summary>
+              <p><strong>Windows:</strong> install Google's official SDK Platform-Tools, unzip it, and use the full path to <code>adb.exe</code>. <strong>Linux:</strong> <code>sudo apt install adb</code> (Debian/Ubuntu) or use the same official zip.</p>
+              <p>Official download: <a href="https://developer.android.com/tools/releases/platform-tools" target="_blank" rel="noreferrer">developer.android.com/tools/releases/platform-tools</a></p>
+            </details>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <h2>2. Your phone</h2>
+            <span class="pill" id="devicePill">not connected</span>
+          </div>
+          <div id="deviceBox" class="stack">
+            <p class="muted">Turn on <strong>USB debugging</strong> in Developer options. Connect the cable, choose <strong>File transfer</strong> on the phone, then tap <strong>Allow</strong> on the debugging prompt.</p>
+            <div id="deviceList" class="device-list"></div>
+            <div class="row-actions" id="connectActions">
+              <button class="btn primary" id="connectBtn" type="button" disabled>Find my phone</button>
+              <button class="btn ghost" id="scanBtn" type="button" disabled>Scan phone</button>
+            </div>
+            <div id="deviceHint" class="status-box hidden"></div>
+          </div>
+        </article>
+      </div>
+
+      <article class="card readiness">
+        <div class="card-head">
+          <h2>What happens next</h2>
+          <span class="pill">read-only first</span>
+        </div>
+        <div class="readiness-grid">
+          <div><span class="check">✓</span><div><strong>Scan</strong><p>Identity, installed apps, protected roles, storage and RAM. Nothing changes yet.</p></div></div>
+          <div><span class="check">✓</span><div><strong>Review</strong><p>You pick what to remove, restrict or optimize. Group A is pre-selected; everything else is your choice.</p></div></div>
+          <div><span class="check">✓</span><div><strong>Undo is written first</strong><p>Before every change, a restore command is saved to <code>rollback.bat</code> and <code>rollback.sh</code>.</p></div></div>
+          <div><span class="check">✓</span><div><strong>Measure</strong><p>One restart, a test checklist, then a report with real before/after numbers.</p></div></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- REVIEW -->
+    <section class="panel hidden" id="panel-review">
+      <div id="reviewEmpty" class="empty-state">
+        <h2>Scan your phone first</h2>
+        <p>Connect the phone in step 1, then press <strong>Scan phone</strong>.</p>
+        <button class="btn primary" id="reviewEmptyConnect" type="button">Go to connect</button>
+      </div>
+      <div id="reviewContent" class="hidden">
+        <div class="device-summary card">
+          <div>
+            <div class="eyebrow" id="devEyebrow">Connected phone</div>
+            <h1 id="devName">Android phone</h1>
+            <div class="device-chips" id="devChips"></div>
+          </div>
+          <div class="stats" id="reviewStats"></div>
+        </div>
+
+        <div id="reviewWarnings" class="warnings"></div>
+
+        <div class="review-toolbar card">
+          <div class="preset-wrap">
+            <span class="toolbar-label">Start from</span>
+            <div class="segmented" role="group" aria-label="Suggested selection">
+              <button type="button" data-preset="minimal">Minimal</button>
+              <button type="button" data-preset="recommended">Recommended</button>
+              <button type="button" data-preset="none">None</button>
+            </div>
+          </div>
+          <div class="search-wrap">
+            <input id="itemSearch" type="search" placeholder="Search apps or packages…" autocomplete="off">
+          </div>
+          <div class="toolbar-right">
+            <button class="btn ghost small" id="expandBtn" type="button">Expand all</button>
+            <span class="uad-badge" id="uadBadge"></span>
+          </div>
+        </div>
+
+        <div class="tabs" id="sectionTabs" role="tablist"></div>
+        <div id="sectionContent"></div>
+
+        <div class="review-footer" id="reviewFooter">
+          <div class="footer-count">
+            <strong id="selectedCount">0 changes selected</strong>
+            <span id="selectedHint">Nothing changes until you press Apply.</span>
+          </div>
+          <label class="policy">
+            <span>If the phone refuses a removal</span>
+            <select id="refusePolicy">
+              <option value="restrict">restrict its background activity</option>
+              <option value="leave">leave it installed</option>
+            </select>
+          </label>
+          <button class="btn primary large" id="applyBtn" type="button" disabled>Apply changes</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPLY -->
+    <section class="panel hidden" id="panel-apply">
+      <div class="empty-state" id="applyEmpty">
+        <h2>Nothing applied yet</h2>
+        <p>Scan and review your phone first.</p>
+        <button class="btn" id="applyEmptyReview" type="button">Go to review</button>
+      </div>
+      <div id="applyContent" class="hidden">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Step 3</div>
+            <h1>Changes applied</h1>
+            <p class="muted" id="applySubtitle"></p>
+          </div>
+          <div class="head-actions">
+            <button class="btn ghost" id="downloadUndoBtn" type="button">Download undo files</button>
+            <button class="btn primary" id="goRestartBtn" type="button">Restart phone</button>
+          </div>
+        </div>
+        <div class="stat-grid" id="applyStats"></div>
+        <div class="card" id="applyResultsCard">
+          <div class="card-head"><h2>What happened</h2><span class="pill" id="applyResultPill"></span></div>
+          <div class="table-wrap"><table class="data-table" id="applyResults"></table></div>
+        </div>
+        <div class="card" id="undoCard">
+          <div class="card-head"><h2>Undo</h2><span class="pill">safety net</span></div>
+          <p class="muted">The restore commands were saved before each change. You can undo everything that is restorable right now, or download the files for later.</p>
+          <div class="row-actions">
+            <button class="btn danger" id="undoNowBtn" type="button">Undo all changes now</button>
+            <button class="btn ghost" id="undoDownloadBtn" type="button">Download rollback.bat</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RESTART -->
+    <section class="panel hidden" id="panel-restart">
+      <div class="empty-state" id="restartEmpty">
+        <h2>Apply changes first</h2>
+        <p>After applying the selected changes, restart the phone once and test the basics.</p>
+      </div>
+      <div id="restartContent" class="hidden">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Step 4</div>
+            <h1 id="restartTitle">Restart and test</h1>
+            <p class="muted" id="restartSubtitle">The phone is restarted once. Keep it connected and unlocked after it boots.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn primary" id="restartBtn" type="button">Restart phone</button>
+          </div>
+        </div>
+        <div class="grid two">
+          <article class="card">
+            <div class="card-head"><h2>Test these on the phone</h2><span class="pill">30 seconds</span></div>
+            <ul class="checklist" id="testChecklist">
+              <li><label><input type="checkbox"> Unlock works (PIN, fingerprint, face)</label></li>
+              <li><label><input type="checkbox"> Lock screen shows a normal wallpaper, no stories or ads</label></li>
+              <li><label><input type="checkbox"> Calls and SMS work</label></li>
+              <li><label><input type="checkbox"> Mobile data, Wi-Fi and Bluetooth work</label></li>
+              <li><label><input type="checkbox"> Camera and gallery work</label></li>
+              <li><label><input type="checkbox"> A messaging notification arrives</label></li>
+              <li><label><input type="checkbox"> Play Store opens</label></li>
+              <li><label><input type="checkbox"> Alarms and banking/UPI apps work</label></li>
+            </ul>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>Finish</h2><span class="pill">measured report</span></div>
+            <p class="muted">Wait at least three minutes after the restart, then build the report. The tool measures storage, RAM, app counts and checks that disabled apps stayed off.</p>
+            <div class="row-actions">
+              <button class="btn primary" id="finishBtn" type="button" disabled>Finish &amp; measure</button>
+            </div>
+            <div class="status-box hidden" id="restartStatus"></div>
+            <p class="fine-print">If something broke, use <strong>Undo all</strong> on the previous step, then restart the phone.</p>
+          </article>
+        </div>
+
+        <article class="card undo-card">
+          <div class="card-head">
+            <h2>Keep your undo file</h2>
+            <span class="pill warn">recommended</span>
+          </div>
+          <p class="muted"><strong>Recommended:</strong> download <code>rollback.bat</code> now and keep it somewhere safe. If a change breaks something later, run this file on a computer with ADB to restore every change that can be restored. Download it before you close this session — it is your safety net.</p>
+          <div class="row-actions">
+            <button class="btn primary" id="restartDownloadRollbackBtn" type="button">Download rollback.bat</button>
+            <button class="btn ghost" id="restartDownloadRollbackShBtn" type="button">Download rollback.sh (Linux)</button>
+          </div>
+          <p class="fine-print">The file is written before the first change. It restores preinstalled apps, disabled or hidden apps, restrictions and settings. Apps installed from the Play Store cannot be restored by it.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- REPORT -->
+    <section class="panel hidden" id="panel-report">
+      <div class="empty-state" id="reportEmpty">
+        <h2>No report yet</h2>
+        <p>Apply changes and restart the phone, then press <strong>Finish &amp; measure</strong>.</p>
+      </div>
+      <div id="reportContent" class="hidden">
+        <div class="section-head">
+          <div>
+            <div class="eyebrow">Step 5</div>
+            <h1>Before and after</h1>
+            <p class="muted" id="reportSubtitle"></p>
+          </div>
+          <div class="head-actions">
+            <button class="btn" id="downloadReportBtn" type="button">Download report.md</button>
+            <button class="btn ghost" id="newRoundBtn" type="button">Scan again</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Measured numbers</h2><span class="pill">from this phone</span></div>
+          <div class="table-wrap"><table class="data-table report-table" id="reportTable"></table></div>
+        </div>
+        <div id="reportWarnings"></div>
+        <div class="grid two">
+          <article class="card">
+            <div class="card-head"><h2>Notes</h2></div>
+            <ul class="notes" id="reportNotes"></ul>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>Do these on the phone</h2></div>
+            <ul class="tips" id="reportTips"></ul>
+          </article>
+        </div>
+        <div class="card" id="reportResultsCard">
+          <div class="card-head"><h2>Every change</h2></div>
+          <div class="table-wrap"><table class="data-table" id="reportResults"></table></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Session files</h2><span class="pill">downloadable</span></div>
+          <div class="file-list" id="fileList"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Everything runs on this computer. No account, no cloud, no AI.</span>
+    <span>Debloater is a community tool. Review each app before removing it.</span>
+  </footer>
+</div>
+
+<!-- progress dialog -->
+<div class="overlay hidden" id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+  <div class="overlay-card">
+    <div class="overlay-head">
+      <div>
+        <div class="eyebrow">Working</div>
+        <h2 id="overlayTitle">Please wait</h2>
+      </div>
+      <span class="progress-pct" id="progressPct">0%</span>
+    </div>
+    <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+    <p class="overlay-message" id="overlayMessage">Starting…</p>
+    <pre class="log" id="overlayLog" aria-live="polite"></pre>
+    <p class="fine-print">Keep the phone connected. Do not close this tab.</p>
+  </div>
+</div>
+
+<!-- confirm dialog -->
+<div class="overlay hidden" id="confirmOverlay" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="overlay-card small">
+    <div class="overlay-head">
+      <div>
+        <div class="eyebrow">Confirm</div>
+        <h2 id="confirmTitle">Are you sure?</h2>
+      </div>
+    </div>
+    <p id="confirmText"></p>
+    <div class="overlay-actions">
+      <button class="btn ghost" id="confirmCancel" type="button">Cancel</button>
+      <button class="btn danger" id="confirmOk" type="button">Yes, continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- help drawer -->
+<div class="overlay hidden" id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="overlay-card help-card">
+    <div class="overlay-head">
+      <div>
+        <div class="eyebrow">Guide</div>
+        <h2 id="helpTitle">How Debloater works</h2>
+      </div>
+      <button class="btn ghost small" id="helpClose" type="button">Close</button>
+    </div>
+    <div class="help-body">
+      <h3>What it does</h3>
+      <p>It runs only a fixed list of ADB commands. Read-only commands run first. Every change is written to an undo file before it is attempted. The tool never uses root, never flashes anything, and only touches user 0 (the main user).</p>
+      <h3>What is protected</h3>
+      <p>Your home screen, keyboard, dialer, SMS app, browser, assistant, accessibility services, WebView, camera, gallery, Play Store, Google Play services, device admins and system updaters are never offered. Apps rated Unsafe by UAD-ng are never offered.</p>
+      <h3>Risk labels</h3>
+      <ul>
+        <li><strong>Safe</strong> — nothing you are likely to miss.</li>
+        <li><strong>You may use this</strong> — never pre-selected. Read the description.</li>
+        <li><strong>Deletes its data</strong> — a downloaded-type app is deleted completely. The undo file cannot restore it.</li>
+      </ul>
+      <h3>If something breaks</h3>
+      <p>Open the Apply tab and press <strong>Undo all changes now</strong>, or run <code>rollback.bat</code> (Windows) / <code>sh rollback.sh</code> (Linux). If the phone will not boot but ADB still sees it, run the undo file and <code>adb reboot</code>. Last resort: a factory reset brings every system app back but erases data.</p>
+      <h3>Privacy</h3>
+      <p>Scan results and logs stay in your user data folder. The phone's serial number and owner name are not written to reports. The only download is the public UAD-ng package list from GitHub.</p>
+    </div>
+  </div>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
