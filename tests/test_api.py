@@ -139,6 +139,7 @@ class DemoApiTests(ServerCase):
         state = self.call("/api/state")[1]
         self.assertTrue(state["demo"])
         self.assertEqual(state["phase"], "connected")
+        self.assertEqual(state["serial"], "DEMO")
 
         job = self.call("/api/scan", "POST", {})[1]["job"]
         finished = self.wait_for_job(job["id"])
@@ -165,11 +166,13 @@ class FullApiTests(ServerCase):
         self.assertEqual(status, 200)
         self.assertTrue(data["version"])
         state = data["state"]
+        self.assertEqual(state["serial"], "FAKE123")
         selected = [device for device in state["devices"] if device["selected"]]
         self.assertEqual(len(selected), 1)
         self.assertEqual(selected[0]["serial"], "FAKE123")
 
         self.call("/api/connect", "POST", {"serial": "FAKE123"})
+        self.assertEqual(self.call("/api/state")[1]["serial"], "FAKE123")
         scan_job = self.call("/api/scan", "POST", {})[1]["job"]
         self.assertEqual(self.wait_for_job(scan_job["id"])["status"], "done")
         state = self.wait_for_phase("scanned")

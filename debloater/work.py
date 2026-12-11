@@ -279,6 +279,7 @@ class AppState:
             "session": self.session.directory.name,
             "demo": self.demo,
             "adb_path": self.adb_path,
+            "serial": self.serial,
             "devices": [
                 {
                     "model": item.get("model") or item.get("device") or "Android phone",
