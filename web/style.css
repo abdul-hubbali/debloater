@@ -49,6 +49,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .logo { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: #1c2a3d; color: #8db3ff; }
 .brand-name { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
 .brand-tag { font-size: 12.5px; color: #a7b1bf; }
+.brand-credit { font-size: 11.5px; color: #8695a9; margin-top: 1px; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; }
 .session-badge { font-size: 12px; color: #b9c3d0; border: 1px solid #2a3748; padding: 4px 9px; border-radius: 999px; }
 
@@ -94,6 +95,7 @@ main { width: min(1180px, calc(100% - 40px)); margin: 26px auto 70px; flex: 1; }
 }
 .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .card h2 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.undo-card { margin-top: 18px; }
 .pill { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--soft); background: var(--surface-soft); border: 1px solid var(--rule); padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .pill.good { color: var(--safe); background: var(--safe-soft); border-color: #bfe5cd; }
 .pill.warn { color: var(--use); background: var(--use-soft); border-color: #f0dba6; }

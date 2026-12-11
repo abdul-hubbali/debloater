@@ -123,7 +123,9 @@ explanation.
 ## Undo
 
 The **Apply** tab has **Undo all changes now**. It runs the saved commands in
-reverse order.
+reverse order. The **Restart & test** page also has a **Download rollback.bat**
+button and recommends saving that file before you close the tool — it is the
+copy you can keep for later if something breaks.
 
 Session files also include:
 
@@ -158,7 +160,7 @@ when it is unavailable.
 Linux usually needs `sudo apt install adb`.
 
 **Use this phone does nothing.** Check the version badge in the top bar; it
-should read `v1.0.2` or newer. If it does not, pull the latest `deboater` branch
+should read `v1.0.3` or newer. If it does not, pull the latest `deboater` branch
 and restart the terminal running Debloater, then reload the page. If you have two
 phones or a wireless-debugging entry in the list, click the radio button next to
 the right phone first. Any error is shown in the red banner and under the device

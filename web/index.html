@@ -18,10 +18,11 @@
       <div>
         <div class="brand-name">Debloater</div>
         <div class="brand-tag">Safe Android cleanup, without the AI</div>
+        <div class="brand-credit">Made with Love by Oneplus13R group</div>
       </div>
     </div>
     <div class="topbar-actions">
-      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.2</span>
+      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.3</span>
       <span class="session-badge" id="sessionBadge" title="Session files are saved on this computer">local session</span>
       <button class="btn ghost small" id="helpBtn" type="button">Help</button>
       <button class="btn ghost small" id="quitBtn" type="button">Quit</button>
@@ -252,6 +253,19 @@
             <p class="fine-print">If something broke, use <strong>Undo all</strong> on the previous step, then restart the phone.</p>
           </article>
         </div>
+
+        <article class="card undo-card">
+          <div class="card-head">
+            <h2>Keep your undo file</h2>
+            <span class="pill warn">recommended</span>
+          </div>
+          <p class="muted"><strong>Recommended:</strong> download <code>rollback.bat</code> now and keep it somewhere safe. If a change breaks something later, run this file on a computer with ADB to restore every change that can be restored. Download it before you close this session — it is your safety net.</p>
+          <div class="row-actions">
+            <button class="btn primary" id="restartDownloadRollbackBtn" type="button">Download rollback.bat</button>
+            <button class="btn ghost" id="restartDownloadRollbackShBtn" type="button">Download rollback.sh (Linux)</button>
+          </div>
+          <p class="fine-print">The file is written before the first change. It restores preinstalled apps, disabled or hidden apps, restrictions and settings. Apps installed from the Play Store cannot be restored by it.</p>
+        </article>
       </div>
     </section>
 

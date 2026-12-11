@@ -1100,6 +1100,8 @@
       else restartPhone();
     });
     $("downloadUndoBtn").addEventListener("click", downloadAllUndo);
+    $("restartDownloadRollbackBtn").addEventListener("click", downloadAllUndo);
+    $("restartDownloadRollbackShBtn").addEventListener("click", () => { window.location.href = downloadUrl("rollback.sh"); });
     $("restartBtn").addEventListener("click", restartPhone);
     $("finishBtn").addEventListener("click", finishAndMeasure);
     $("downloadReportBtn").addEventListener("click", () => { window.location.href = downloadUrl("report.md"); });
