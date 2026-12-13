@@ -232,6 +232,12 @@ def _apply_remove(adb: Adb, session: Session, item: dict, sdk: int, policy: str,
         if sdk <= 22:
             return _apply_hide(adb, session, item, job, prefix="Disable failed; ")
         detail = text or "pm disable-user did not report success"
+        # A store ColorOS will not let us disable is muted instead (still quiet, still reversible).
+        if item.get("group") == "App stores":
+            status, extra = _apply_mute(adb, session, item, sdk, job)
+            if status == "muted":
+                _record(session, package, "disable", "Muted instead", detail)
+                return "muted", f"Disable refused ({detail}). {extra}"
         if policy == "restrict":
             status, extra = _apply_restrict(adb, session, item, sdk, job)
             if status == "restricted":

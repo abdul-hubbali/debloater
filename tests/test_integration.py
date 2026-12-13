@@ -28,7 +28,7 @@ class IntegrationTests(unittest.TestCase):
         shutil.copy(Path(__file__).with_name("fake_adb.py"), self.script)
         self.script.chmod(0o755)
         self.state_path = self.root / "fake-state.json"
-        packages = list(core_uad()) + ["com.example.keep", "com.unknown.package"]
+        packages = list(core_uad()) + ["com.example.keep", "com.unknown.package", "com.samsung.android.spay"]
         downloaded = ["com.netflix.mediaclient", "com.example.notes"]
         self.state = {
             "serial": "FAKE123",

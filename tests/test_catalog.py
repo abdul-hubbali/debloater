@@ -38,12 +38,38 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("com.example.unsafe", offered)
         self.assertNotIn("com.unknown.package", offered)
 
+    def test_galaxy_store_disabled_without_samsung_pay(self):
+        offered = offered_packages(self.plan)
+        self.assertEqual(offered["com.sec.android.app.samsungapps"]["action"], "disable")
+
+    def test_galaxy_store_muted_with_samsung_pay(self):
+        from debloater.catalog import build_plan
+        packages = list(core_uad()) + ["com.example.keep", "com.samsung.android.spay"]
+        scan = make_scan(packages)
+        plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
+        offered = offered_packages(plan)
+        self.assertEqual(offered["com.sec.android.app.samsungapps"]["action"], "mute")
+
+    def test_other_stores_are_disabled(self):
+        from debloater.catalog import build_plan
+        stores = ["com.heytap.market", "com.oppo.market", "com.vivo.appstore",
+                  "com.bbk.appstore", "com.transsnet.store"]
+        uad = dict(core_uad())
+        for name in stores:
+            uad[name] = {"description": "An app store.", "list": "Oem", "removal": "Recommended",
+                         "dependencies": [], "neededBy": [], "labels": []}
+        scan = make_scan(list(uad) + ["com.example.keep"])
+        plan = build_plan(scan, uad, {"count": len(uad), "source": "test"})
+        offered = offered_packages(plan)
+        for name in stores:
+            self.assertEqual(offered[name]["action"], "disable", name)
+
     def test_group_a_feed_and_stores(self):
         offered = offered_packages(self.plan)
         self.assertEqual(offered["com.samsung.android.dynamiclock"]["level"], 1)
         self.assertEqual(offered["com.samsung.android.dynamiclock"]["action"], "uninstall")
         self.assertEqual(offered["com.sec.android.app.samsungapps"]["level"], 1)
-        self.assertEqual(offered["com.sec.android.app.samsungapps"]["action"], "mute")
+        self.assertEqual(offered["com.sec.android.app.samsungapps"]["action"], "disable")  # no Samsung Pay in fixture
         self.assertIn("Galaxy Store", offered["com.sec.android.app.samsungapps"]["name"])
 
     def test_everyday_apps_are_opt_in(self):
@@ -78,6 +104,22 @@ class PlanTests(unittest.TestCase):
         by_id = items_by_id(self.plan)
         self.assertTrue(ids)
         self.assertFalse(any(by_id[item_id]["kind"] == "manual" for item_id in ids))
+
+    def test_facebook_and_meta_apps_are_disabled(self):
+        packages = ["com.facebook.katana", "com.facebook.services", "com.facebook.orca",
+                    "com.meta.example", "com.instagram.android", "com.example.keep"]
+        scan = make_scan(packages, downloaded=["com.facebook.orca"])
+        plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
+        offered = offered_packages(plan)
+        for name in ("com.facebook.katana", "com.facebook.services", "com.meta.example", "com.facebook.orca"):
+            self.assertEqual(offered[name]["action"], "disable", name)
+            self.assertEqual(offered[name]["group"], "Facebook and Meta", name)
+        # preloaded copies are pre-selected; one the owner installed is not
+        self.assertEqual(offered["com.facebook.katana"]["level"], 1)
+        self.assertEqual(offered["com.meta.example"]["level"], 1)
+        self.assertEqual(offered["com.facebook.orca"]["level"], 0)
+        # other partner apps keep their old handling
+        self.assertEqual(offered["com.instagram.android"]["action"], "uninstall")
 
     def test_levels_are_assigned(self):
         items = list(items_by_id(self.plan).values())
