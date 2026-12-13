@@ -227,3 +227,7 @@ scripts/          packaging helpers
 The server binds to `127.0.0.1` only, requires a per-run token for every API
 call, and checks the Host header. Keep those defaults unless you understand the
 risk of exposing ADB control to your network.
+
+## Headless mode (no browser)
+
+On a server or any machine without a GUI, use the terminal version in the `headless/` folder. See [`headless/README.md`](headless/README.md).

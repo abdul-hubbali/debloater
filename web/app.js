@@ -98,6 +98,28 @@
     return api(path, { method: "POST", body: JSON.stringify(body) });
   }
 
+  // Which undo script fits the computer running this browser (the app is local,
+  // so the browser's OS is the same machine that has ADB). Windows -> .bat,
+  // everything else (Linux, macOS) -> .sh.
+  function isWindowsHost() {
+    const uad = navigator.userAgentData;
+    const hint = (uad && uad.platform) || navigator.platform || navigator.userAgent || "";
+    return /win/i.test(hint);
+  }
+  const ROLLBACK = isWindowsHost()
+    ? { main: "rollback.bat", other: "rollback.sh", otherLabel: "Linux / macOS" }
+    : { main: "rollback.sh", other: "rollback.bat", otherLabel: "Windows" };
+
+  function applyRollbackLabels() {
+    document.querySelectorAll(".rollback-name").forEach((el) => { el.textContent = ROLLBACK.main; });
+    const primary = $("restartDownloadRollbackBtn");
+    if (primary) primary.textContent = `Download ${ROLLBACK.main}`;
+    const other = $("restartDownloadRollbackShBtn");
+    if (other) other.textContent = `Download ${ROLLBACK.other} (${ROLLBACK.otherLabel})`;
+    const undoBtn = $("undoDownloadBtn");
+    if (undoBtn) undoBtn.textContent = `Download ${ROLLBACK.main}`;
+  }
+
   function downloadUrl(name) {
     return `/api/download/${encodeURIComponent(name)}?token=${encodeURIComponent(TOKEN)}`;
   }
@@ -679,10 +701,10 @@
         <p class="muted">The restore commands were saved before each change. You can undo everything that is restorable right now, or download the files for later.</p>
         <div class="row-actions">
           <button class="btn danger" id="undoNowBtn" type="button">Undo all changes now</button>
-          <button class="btn ghost" id="undoDownloadBtn" type="button">Download rollback.bat</button>
+          <button class="btn ghost" id="undoDownloadBtn" type="button">Download ${ROLLBACK.main}</button>
         </div>`;
       $("undoNowBtn").addEventListener("click", undoNow);
-      $("undoDownloadBtn").addEventListener("click", () => { window.location.href = downloadUrl("rollback.bat"); });
+      $("undoDownloadBtn").addEventListener("click", downloadAllUndo);
     }
     $("goRestartBtn").textContent = state.phase === "restarted" || state.phase === "reported" ? "Go to restart & test" : "Restart phone";
   }
@@ -964,7 +986,7 @@
   }
 
   function downloadAllUndo() {
-    window.location.href = downloadUrl("rollback.bat");
+    window.location.href = downloadUrl(ROLLBACK.main);
   }
 
   // -------------------------------------------------------------------------
@@ -1101,7 +1123,7 @@
     });
     $("downloadUndoBtn").addEventListener("click", downloadAllUndo);
     $("restartDownloadRollbackBtn").addEventListener("click", downloadAllUndo);
-    $("restartDownloadRollbackShBtn").addEventListener("click", () => { window.location.href = downloadUrl("rollback.sh"); });
+    $("restartDownloadRollbackShBtn").addEventListener("click", () => { window.location.href = downloadUrl(ROLLBACK.other); });
     $("restartBtn").addEventListener("click", restartPhone);
     $("finishBtn").addEventListener("click", finishAndMeasure);
     $("downloadReportBtn").addEventListener("click", () => { window.location.href = downloadUrl("report.md"); });
@@ -1165,6 +1187,7 @@
   // -------------------------------------------------------------------------
 
   async function boot() {
+    applyRollbackLabels();
     wire();
     try {
       await refreshState();

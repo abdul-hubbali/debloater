@@ -44,7 +44,7 @@ GLANCE_PATHS = {
 BRAND_TIPS = {
     "samsung": [
         ("Stop Samsung recommendations", "Settings > search for Customization Service > turn it off; Galaxy Store > Settings > turn off marketing notifications"),
-        ("Mute Galaxy Store", "Galaxy Store stays installed because Samsung Pay needs it. Its notifications and background activity are muted instead."),
+        ("Galaxy Store", "If Samsung Pay is installed, Galaxy Store is only muted (notifications and background activity), because Samsung Pay needs it. If Samsung Pay is not installed, Galaxy Store is disabled."),
     ],
     "xiaomi": [
         ("Stop MIUI ads", "In Security, Themes, File Manager, Music, Downloads and Mi Browser, open each app's Settings and turn off 'Receive recommendations' or 'Online content'."),
@@ -244,29 +244,33 @@ EXCLUDED_FEED_MATCHES = {"com.google.android.apps.magazines", "com.oplus.keyguar
 # Curated knowledge for well-known packages
 # ---------------------------------------------------------------------------
 
+GALAXY_STORE = "com.sec.android.app.samsungapps"
+# Samsung Pay needs Galaxy Store. If none of these is on the phone, the store can be disabled.
+SAMSUNG_PAY_PACKAGES = {"com.samsung.android.spay", "com.samsung.android.spaymini"}
+
 STORES: dict[str, dict] = {
     "com.sec.android.app.samsungapps": {
         "name": "Galaxy Store", "mode": "mute",
-        "why": "Samsung Pay needs Galaxy Store, so it is muted instead of removed."},
+        "why": "Samsung Pay needs Galaxy Store, so it is muted instead of removed. (Disabled instead when Samsung Pay is not installed.)"},
     "com.heytap.market": {
-        "name": "OPPO App Market", "mode": "mute",
-        "why": "ColorOS often blocks removal. Notifications and background activity are turned off instead."},
+        "name": "OPPO App Market", "mode": "disable",
+        "why": "Disabled for your user (not uninstalled). Google Play stays. If ColorOS refuses, it is muted instead."},
     "com.oppo.market": {
-        "name": "OPPO App Market", "mode": "mute",
-        "why": "ColorOS often blocks removal. Notifications and background activity are turned off instead."},
+        "name": "OPPO App Market", "mode": "disable",
+        "why": "Disabled for your user (not uninstalled). Google Play stays. If ColorOS refuses, it is muted instead."},
     "com.vivo.appstore": {
-        "name": "V-Appstore", "mode": "mute",
-        "why": "vivo often blocks removal. Notifications and background activity are turned off instead."},
+        "name": "V-Appstore", "mode": "disable",
+        "why": "Disabled for your user (not uninstalled). Google Play stays. If vivo refuses, it is muted instead."},
     "com.bbk.appstore": {
-        "name": "vivo App Store", "mode": "mute",
-        "why": "vivo often blocks removal. Notifications and background activity are turned off instead."},
+        "name": "vivo App Store", "mode": "disable",
+        "why": "Disabled for your user (not uninstalled). Google Play stays. If vivo refuses, it is muted instead."},
     "com.xiaomi.mipicks": {"name": "GetApps", "mode": "uninstall"},
     "com.xiaomi.market": {"name": "GetApps", "mode": "uninstall"},
     "com.huawei.appmarket": {"name": "AppGallery", "mode": "uninstall"},
     "com.hihonor.appmarket": {"name": "Honor App Market", "mode": "uninstall"},
     "com.indus.appstore": {"name": "Indus Appstore", "mode": "uninstall"},
     "com.indus.appstore.app": {"name": "Indus Appstore", "mode": "uninstall"},
-    "com.transsnet.store": {"name": "Palm Store", "mode": "mute"},
+    "com.transsnet.store": {"name": "Palm Store", "mode": "disable"},
     "com.amazon.venezia": {"name": "Amazon Appstore", "mode": "uninstall"},
     "com.android.ld.appstore": {"name": "LD Gaming Appstore", "mode": "uninstall"},
     "com.lenovo.leos.appstore": {"name": "Lenovo App Center", "mode": "uninstall"},
@@ -276,6 +280,9 @@ STORES: dict[str, dict] = {
     "pl.tmobile.panel": {"name": "MyBox", "mode": "uninstall"},
     "com.rogers.npd.appzone": {"name": "Rogers App Zone", "mode": "uninstall"},
 }
+
+# Facebook and Meta apps (preloaded or installed later) are disabled, never uninstalled.
+META_PREFIXES = ("com.facebook.", "com.meta.")
 
 PARTNER_EXACT = {
     "com.facebook.katana": "Facebook",
@@ -446,12 +453,12 @@ CURATED = {
         "affects": "Samsung Pay keeps working."},
     "com.heytap.market": {
         "name": "OPPO App Market", "summary": "A second app store that sends install suggestions.",
-        "lose": "Its notifications and background activity. The store still opens.",
-        "affects": "ColorOS often refuses removal, so it is muted instead."},
+        "lose": "The store is switched off: it will not open, update apps or send notifications. Google Play keeps working.",
+        "affects": "Re-enable it from the undo file if you ever need it. If ColorOS refuses to disable it, it is muted instead."},
     "com.vivo.appstore": {
-        "name": "V-Appstore", "summary": "vivo's second app store. It is muted, not removed.",
-        "lose": "Store notifications and background activity. The store still opens.",
-        "affects": "vivo often refuses removal."},
+        "name": "V-Appstore", "summary": "vivo's second app store. It is disabled, not removed.",
+        "lose": "The store is switched off: it will not open, update apps or send notifications. Google Play keeps working.",
+        "affects": "Re-enable it from the undo file if you ever need it. If vivo refuses to disable it, it is muted instead."},
     "com.xiaomi.mipicks": {
         "name": "GetApps", "summary": "Xiaomi's second app store. Google Play stays.",
         "lose": "This store. Google Play keeps working.",
@@ -502,6 +509,7 @@ GROUP_ORDER = [
     "Lock-screen stories and ads",
     "Ad services and pop-ups",
     "App stores",
+    "Facebook and Meta",
     "Recommended",
     "Test tools and logs",
     "Advanced",
@@ -606,7 +614,7 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
     manual = Section("manual", "Do these yourself",
                      "These need a tap on the phone and cannot be changed over ADB.")
 
-    counters = {"A": 0, "R": 0, "D": 0, "E": 0, "P": 0, "Y": 0, "B": 0, "S": 0, "O": 0}
+    counters = {"A": 0, "F": 0, "R": 0, "D": 0, "E": 0, "P": 0, "Y": 0, "B": 0, "S": 0, "O": 0}
     warnings: list[str] = []
     done: list[str] = []
     candidates: list[dict] = []
@@ -689,7 +697,8 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
         if meta and meta.get("removal") == "Unsafe" and not feed:
             done.append(f"{_name_for(package, meta)} (UAD-ng: Unsafe, never offered)")
             continue
-        if not meta and not feed and not store and package not in PARTNER_EXACT:
+        is_meta = package.startswith(META_PREFIXES)
+        if not meta and not feed and not store and not is_meta and package not in PARTNER_EXACT:
             # Unknown package: never guess.
             continue
 
@@ -705,11 +714,24 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             continue
         if store:
             action = store["mode"]
+            store_lose = None
+            store_why = store.get("why", "Google Play stays installed.")
+            if package == GALAXY_STORE:
+                # Mute while Samsung Pay is installed; disable once it is not.
+                if installed & SAMSUNG_PAY_PACKAGES:
+                    action = "mute"
+                else:
+                    action = "disable"
+                    store_lose = ("The store is switched off: it will not open, update apps or send notifications. "
+                                  "Google Play keeps working.")
+                    store_why = ("Samsung Pay is not installed, so Galaxy Store is disabled for your user (not uninstalled). "
+                                 "Re-enable it from the undo file if you need it. If Samsung refuses, it is muted instead.")
             item = make_item(package, action, "App stores", 1, "safe", "A",
                              name=store.get("name"),
-                             summary="A second app store. " + ("Mute it instead of removing it." if action == "mute" else "Google Play stays."),
-                             affects=store.get("why", "Google Play stays installed."),
-                             meta=meta, refuse=action == "mute")
+                             summary="A second app store. " + ("Mute it instead of removing it." if action == "mute" else "Disable it instead of removing it." if action == "disable" else "Google Play stays."),
+                             lose=store_lose,
+                             affects=store_why,
+                             meta=meta, refuse=action in {"mute", "disable"})
             remove.add("App stores", item)
             candidates.append(item)
             candidate_pkgs.add(package)
@@ -718,6 +740,22 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             item = make_item(package, "uninstall", "Apps you may use", 0, "use", "Y",
                              meta=meta, refuse=True)
             remove.add("Apps you may use", item)
+            candidates.append(item)
+            candidate_pkgs.add(package)
+            continue
+        if is_meta:
+            # Preloaded copies are pre-selected. An app the owner installed from the
+            # Play Store is never pre-ticked (it may be one they use).
+            mine = package in downloaded
+            item = make_item(
+                package, "disable", "Facebook and Meta", 0 if mine else 1,
+                "use" if mine else "safe", "F" if mine else "A",
+                summary="Facebook or Meta app. It is disabled, not uninstalled.",
+                lose=("The app is switched off for your user: it will not open, run in the background "
+                      "or send notifications. Its data stays on the phone. Turn it back on from the undo file."),
+                affects=("You installed this one yourself, so it is not pre-selected." if mine else None),
+                meta=meta, refuse=True)
+            remove.add("Facebook and Meta", item)
             candidates.append(item)
             candidate_pkgs.add(package)
             continue
