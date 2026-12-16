@@ -105,14 +105,14 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(ids)
         self.assertFalse(any(by_id[item_id]["kind"] == "manual" for item_id in ids))
 
-    def test_facebook_and_meta_apps_are_disabled(self):
+    def test_facebook_and_meta_apps_are_removed(self):
         packages = ["com.facebook.katana", "com.facebook.services", "com.facebook.orca",
                     "com.meta.example", "com.instagram.android", "com.example.keep"]
         scan = make_scan(packages, downloaded=["com.facebook.orca"])
         plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
         offered = offered_packages(plan)
         for name in ("com.facebook.katana", "com.facebook.services", "com.meta.example", "com.facebook.orca"):
-            self.assertEqual(offered[name]["action"], "disable", name)
+            self.assertEqual(offered[name]["action"], "uninstall", name)
             self.assertEqual(offered[name]["group"], "Facebook and Meta", name)
         # preloaded copies are pre-selected; one the owner installed is not
         self.assertEqual(offered["com.facebook.katana"]["level"], 1)
@@ -120,6 +120,56 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(offered["com.facebook.orca"]["level"], 0)
         # other partner apps keep their old handling
         self.assertEqual(offered["com.instagram.android"]["action"], "uninstall")
+
+    def test_owner_removal_list_and_oplus_stores(self):
+        packages = ["com.oplus.tips", "wool.match.color.sort.jam.puzzle",
+                    "com.oplus.themestore", "com.heytap.market", "com.example.keep"]
+        scan = make_scan(packages, downloaded=[])
+        plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
+        offered = offered_packages(plan)
+        for name in ("com.oplus.tips", "wool.match.color.sort.jam.puzzle"):
+            self.assertEqual(offered[name]["action"], "uninstall", name)
+            self.assertEqual(offered[name]["level"], 1, name)
+        for name in ("com.oplus.themestore", "com.heytap.market"):
+            self.assertEqual(offered[name]["action"], "disable", name)
+            self.assertEqual(offered[name]["group"], "App stores", name)
+        self.assertNotIn("com.example.keep", offered)
+
+    def test_google_safetycore_and_contactkeys_are_removed(self):
+        packages = ["com.google.android.safetycore", "com.google.android.contactkeys", "com.example.keep"]
+        uad = dict(core_uad())
+        uad["com.google.android.contactkeys"] = {"description": "Key Verifier for Messages", "removal": "Expert",
+                                                  "list": "Google", "neededBy": [], "dependencies": [], "labels": []}
+        plan = build_plan(make_scan(packages, downloaded=[]), uad, {"count": len(uad), "source": "test"})
+        offered = offered_packages(plan)
+        for name in packages[:2]:
+            self.assertEqual(offered[name]["action"], "uninstall", name)
+            self.assertEqual(offered[name]["group"], "Your removal list", name)
+            self.assertEqual(offered[name]["level"], 1, name)
+        self.assertNotIn("com.example.keep", offered)
+
+    def test_google_safetycore_and_contactkeys_are_removed(self):
+        packages = ["com.google.android.safetycore", "com.google.android.contactkeys"]
+        uad = dict(core_uad())
+        uad["com.google.android.contactkeys"] = {"description": "Key Verifier", "removal": "Expert",
+                                                 "list": "Google", "neededBy": [], "dependencies": [], "labels": []}
+        plan = build_plan(make_scan(packages, downloaded=[]), uad, {"count": len(uad), "source": "test"})
+        offered = offered_packages(plan)
+        for name in packages:
+            self.assertEqual(offered[name]["action"], "uninstall", name)
+            self.assertEqual(offered[name]["group"], "Your removal list", name)
+            self.assertEqual(offered[name]["level"], 1, name)
+
+    def test_translate_and_fitbit_prefix_are_removed(self):
+        packages = ["com.coloros.translate", "com.fitbit.FitbitMobile", "com.fitbit.other", "com.example.keep"]
+        scan = make_scan(packages, downloaded=["com.fitbit.FitbitMobile"])
+        plan = build_plan(scan, core_uad(), {"count": len(core_uad()), "source": "test"})
+        offered = offered_packages(plan)
+        for name in packages[:3]:
+            self.assertEqual(offered[name]["action"], "uninstall", name)
+            self.assertEqual(offered[name]["group"], "Your removal list", name)
+            self.assertEqual(offered[name]["level"], 1, name)
+        self.assertNotIn("com.example.keep", offered)
 
     def test_levels_are_assigned(self):
         items = list(items_by_id(self.plan).values())

@@ -255,6 +255,9 @@ STORES: dict[str, dict] = {
     "com.heytap.market": {
         "name": "OPPO App Market", "mode": "disable",
         "why": "Disabled for your user (not uninstalled). Google Play stays. If ColorOS refuses, it is muted instead."},
+    "com.oplus.themestore": {
+        "name": "OPPO Theme Store", "mode": "disable",
+        "why": "Disabled for your user (not uninstalled). Your current theme and wallpaper stay. If ColorOS refuses, it is muted instead."},
     "com.oppo.market": {
         "name": "OPPO App Market", "mode": "disable",
         "why": "Disabled for your user (not uninstalled). Google Play stays. If ColorOS refuses, it is muted instead."},
@@ -281,8 +284,34 @@ STORES: dict[str, dict] = {
     "com.rogers.npd.appzone": {"name": "Rogers App Zone", "mode": "uninstall"},
 }
 
-# Facebook and Meta apps (preloaded or installed later) are disabled, never uninstalled.
+# Facebook and Meta apps (preloaded or installed later) are removed for the user.
+# If the phone refuses removal, apply.py disables them instead.
 META_PREFIXES = ("com.facebook.", "com.meta.")
+
+# Packages the owner asked to have removed. Pre-ticked and offered even though
+# they are not in the UAD-ng list.
+EXTRA_REMOVE = {
+    "com.oplus.tips": "Tips",
+    "com.coloros.translate": "ColorOS Translate",
+    "com.google.android.safetycore": "Android System SafetyCore",
+    "com.google.android.contactkeys": "Android System Key Verifier",
+    "wool.match.color.sort.jam.puzzle": "Color Sort Jam (preinstalled game)",
+}
+
+# Same list, matched by prefix (any package starting with these).
+EXTRA_REMOVE_PREFIXES = {
+    "com.fitbit.": "Fitbit",
+}
+
+
+def _extra_remove_name(package: str) -> str | None:
+    if package in EXTRA_REMOVE:
+        return EXTRA_REMOVE[package]
+    for prefix, name in EXTRA_REMOVE_PREFIXES.items():
+        if package.startswith(prefix):
+            return name
+    return None
+
 
 PARTNER_EXACT = {
     "com.facebook.katana": "Facebook",
@@ -510,6 +539,7 @@ GROUP_ORDER = [
     "Ad services and pop-ups",
     "App stores",
     "Facebook and Meta",
+    "Your removal list",
     "Recommended",
     "Test tools and logs",
     "Advanced",
@@ -698,7 +728,8 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             done.append(f"{_name_for(package, meta)} (UAD-ng: Unsafe, never offered)")
             continue
         is_meta = package.startswith(META_PREFIXES)
-        if not meta and not feed and not store and not is_meta and package not in PARTNER_EXACT:
+        if not meta and not feed and not store and not is_meta and package not in PARTNER_EXACT \
+                and not _extra_remove_name(package):
             # Unknown package: never guess.
             continue
 
@@ -736,7 +767,17 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             candidates.append(item)
             candidate_pkgs.add(package)
             continue
-        if _is_everyday(package, meta, package in downloaded):
+        extra_name = _extra_remove_name(package)
+        if extra_name:
+            item = make_item(package, "uninstall", "Your removal list", 1, "safe", "A",
+                             name=extra_name,
+                             summary="On your removal list. Removed for your user.",
+                             meta=meta, refuse=False)
+            remove.add("Your removal list", item)
+            candidates.append(item)
+            candidate_pkgs.add(package)
+            continue
+        if not is_meta and _is_everyday(package, meta, package in downloaded):
             item = make_item(package, "uninstall", "Apps you may use", 0, "use", "Y",
                              meta=meta, refuse=True)
             remove.add("Apps you may use", item)
@@ -748,11 +789,9 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             # Play Store is never pre-ticked (it may be one they use).
             mine = package in downloaded
             item = make_item(
-                package, "disable", "Facebook and Meta", 0 if mine else 1,
+                package, "uninstall", "Facebook and Meta", 0 if mine else 1,
                 "use" if mine else "safe", "F" if mine else "A",
-                summary="Facebook or Meta app. It is disabled, not uninstalled.",
-                lose=("The app is switched off for your user: it will not open, run in the background "
-                      "or send notifications. Its data stays on the phone. Turn it back on from the undo file."),
+                summary="Facebook or Meta app. It is removed (disabled if the phone refuses removal).",
                 affects=("You installed this one yourself, so it is not pre-selected." if mine else None),
                 meta=meta, refuse=True)
             remove.add("Facebook and Meta", item)
