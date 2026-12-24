@@ -79,6 +79,94 @@ class StaticAndCspTests(unittest.TestCase):
         for token in ("--fg-hi", "--fg-edge", "--fg-mid", "--fg-lo", "--fg-plate"):
             self.assertIn(token, css)
 
+    def test_liquid_glass_is_removed(self):
+        for name in ("index.html", "style.css", "theme.js", "app.js"):
+            text = (WEB / name).read_text(encoding="utf-8").lower()
+            self.assertNotIn("glass", text, name)
+            self.assertNotIn("backdrop-filter", text, name)
+
+
+@unittest.skipUnless(shutil.which("node"), "node is not installed")
+class ThemeTests(unittest.TestCase):
+    def test_detects_system_theme_until_user_picks_one(self):
+        harness = r'''
+        const fs = require("fs");
+        const src = fs.readFileSync(%s, "utf8");
+        function run(osDark, saved) {
+          const store = {};
+          if (saved !== null) store["debloater-theme"] = saved;
+          let media = { matches: osDark, addEventListener(_, fn) { media.change = fn; } };
+          const listeners = {};
+          const btn = {
+            attrs: {}, setAttribute(k, v) { this.attrs[k] = v; },
+            getAttribute(k) { return this.attrs[k] || null; },
+            addEventListener(ev, fn) { listeners[ev] = fn; }
+          };
+          const root = {
+            attrs: {}, setAttribute(k, v) { this.attrs[k] = v; },
+            getAttribute(k) { return this.attrs[k] || null; }
+          };
+          const win = { matchMedia: () => media };
+          const ls = {
+            getItem: k => (k in store ? store[k] : null),
+            setItem: (k, v) => { store[k] = v; }
+          };
+          const doc = {
+            documentElement: root, getElementById: id => (id === "themeBtn" ? btn : null),
+            addEventListener(ev, fn) { listeners["doc:" + ev] = fn; }
+          };
+          function activate() {
+            global.window = win;
+            global.localStorage = ls;
+            global.document = doc;
+          }
+          activate();
+          new Function(src)();
+          listeners["doc:DOMContentLoaded"]();
+          return {
+            theme: () => root.getAttribute("data-theme"),
+            title: () => btn.getAttribute("title"),
+            store, media, listeners, activate
+          };
+        }
+        const light = run(false, null);
+        const lightInitial = light.theme();
+        const dark = run(true, null);
+        const darkInitial = dark.theme();
+        const saved = run(false, "dark");
+        const savedInitial = saved.theme();
+        dark.activate();
+        dark.media.matches = false;
+        dark.media.change();
+        const darkAfterOsChange = dark.theme();
+        saved.activate();
+        saved.media.matches = true;
+        saved.media.change();
+        const savedAfterOsChange = saved.theme();
+        light.activate();
+        light.listeners["click"]();
+        saved.activate();
+        saved.listeners["click"]();
+        console.log(JSON.stringify({
+          lightInitial, darkInitial, darkAfterOsChange, savedInitial, savedAfterOsChange,
+          savedAfterClick: saved.theme(),
+          storedAfterClick: light.store["debloater-theme"],
+          savedStoredAfterClick: saved.store["debloater-theme"],
+          labelAfterClick: light.title()
+        }));
+        ''' % json.dumps(str(WEB / "theme.js"))
+        out = subprocess.run(["node", "-e", harness], capture_output=True, text=True, timeout=20, check=True)
+        result = json.loads(out.stdout)
+        self.assertEqual(result["lightInitial"], "light")
+        self.assertEqual(result["darkInitial"], "dark")
+        self.assertEqual(result["darkAfterOsChange"], "light")
+        self.assertEqual(result["savedInitial"], "dark")
+        self.assertEqual(result["savedAfterOsChange"], "dark")
+        self.assertEqual(result["savedAfterClick"], "light")
+        self.assertEqual(result["storedAfterClick"], "dark")
+        self.assertEqual(result["savedStoredAfterClick"], "light")
+        self.assertEqual(result["labelAfterClick"], "Switch to light mode")
+
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
 class FigureGeometryTests(unittest.TestCase):

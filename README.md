@@ -140,7 +140,8 @@ palette and monospace captions for numbers and labels, so colour is kept for mea
 green safe, amber use, red data. The Connect screen has a layered-phone figure
 (`web/figure.js`) that opens as you move across it and highlights the layer this tool
 reviews; it plays by itself when idle, holds still with *reduce motion*, and works from
-the keyboard (arrow keys). The optional Glass mode is unchanged and still available.
+the keyboard (arrow keys). On first launch the theme follows your system's light or
+dark setting; the top-bar button lets you switch and remembers your choice.
 
 Apart from the optional per-app su fallback above, the tool does not use root.
 
