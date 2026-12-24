@@ -347,7 +347,7 @@ def collect_after(adb: Adb, session: Session, scan: dict, plan: dict,
     uptime = _uptime(adb) or 0
     wait = max(0, min_uptime - int(uptime))
     if wait:
-        job.log(f"Waiting {wait} s so the phone has been on for at least {min_uptime // 60} minutes", 25)
+        job.log(f"Waiting {wait} seconds so the phone has been on for at least {min_uptime // 60} minutes", 25)
         while wait > 0:
             time.sleep(min(30, wait))
             wait -= 30
