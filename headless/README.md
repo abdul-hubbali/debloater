@@ -46,7 +46,9 @@ it exits on its own. Ctrl+C exits immediately.
 | `--yes` | Skip the confirmation (needed when there is no terminal, e.g. in scripts). |
 | `--restart` / `--no-restart` | Restart the phone after applying, or never offer it. |
 | `--report` / `--no-report` | Write the before/after report after a restart, or never offer it. |
+| `--optimize` / `--no-optimize` | Optional last step after the report (`--optimize` implies `--report`): run Android's app optimization (5-20 min) and add launch-time results to `report.md`, or never offer it. Interactive mode asks after the report, default no. |
 | `--policy restrict\|leave` | For apps that refuse to be disabled: limit background use (default) or leave alone. |
+| `--su-for pkg1,pkg2` | Opt-in, rooted phones only: if the normal disable of these selected, preinstalled apps is refused, disable them with `su`. Never used to uninstall. In interactive mode you are asked which eligible apps may use su. |
 | `--undo latest` | Undo the changes recorded in the newest session (or give a session folder). |
 | `--serial SERIAL` | Pick a phone when several are connected. |
 | `--adb PATH` | Full path to adb if it is not auto-detected. |

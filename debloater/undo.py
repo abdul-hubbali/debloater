@@ -28,11 +28,15 @@ def undo_all(adb: Adb, session: Session, job: Job) -> dict:
         ok = True
         details: list[str] = []
         for command in entry.get("undo_shell", []):
-            try:
-                parts = shlex.split(command)
-            except ValueError:
-                parts = command.split()
-            result = adb.shell(*parts, timeout=60)
+            if entry.get("su"):
+                # Already a complete "su -c '...'" string; keep its quoting intact.
+                result = adb.shell(command, timeout=90)
+            else:
+                try:
+                    parts = shlex.split(command)
+                except ValueError:
+                    parts = command.split()
+                result = adb.shell(*parts, timeout=60)
             text = (result.output or "").strip()
             details.append(text)
             if not result.ok or any(word in text.lower() for word in ("failure", "exception", "error:", "unknown command")):

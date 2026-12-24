@@ -2,21 +2,16 @@
 
 from __future__ import annotations
 
-import statistics
 import time
 from datetime import datetime
 
 from .adb import Adb
-from .catalog import items_by_id
+from .catalog import ANIMATION_KEYS, ANIMATION_MAX, ANIMATION_MIN, items_by_id
 from .parsers import parse_appops_mode
+from .su import SuAccess
 from .work import Job, Session
 
 RESTRICT_OPS = ("RUN_ANY_IN_BACKGROUND", "RUN_IN_BACKGROUND")
-BENCHMARK_PREFERENCE = [
-    "com.android.chrome", "com.google.android.youtube", "com.google.android.apps.maps",
-    "com.google.android.apps.photos", "com.google.android.gm", "com.google.android.dialer",
-    "com.android.settings", "com.google.android.deskclock",
-]
 EXEMPT_BUCKETS = {"5", "50", "exempted", "never"}
 
 
@@ -63,8 +58,9 @@ def _appops_mode(adb: Adb, sdk: int, package: str, operation: str) -> str | None
 
 
 def _add_undo(session: Session, package: str, name: str, action: str,
-              undo_shell: list[str], *, restorable: bool = True, note: str = "") -> None:
-    session.append_undo({
+              undo_shell: list[str], *, restorable: bool = True, note: str = "",
+              su: bool = False) -> None:
+    entry = {
         "time": datetime.now().astimezone().isoformat(timespec="seconds"),
         "package": package,
         "name": name,
@@ -72,7 +68,11 @@ def _add_undo(session: Session, package: str, name: str, action: str,
         "restorable": restorable,
         "undo_shell": undo_shell,
         "note": note,
-    })
+    }
+    if su:
+        # Each undo command is one complete shell string that must run through su.
+        entry["su"] = True
+    session.append_undo(entry)
 
 
 def _record(session: Session, package: str, action: str, result: str, detail: str = "") -> None:
@@ -206,8 +206,33 @@ def _apply_mute(adb: Adb, session: Session, item: dict, sdk: int, job: Job) -> t
     return "muted", "; ".join(details)
 
 
+def _apply_su_disable(adb: Adb, session: Session, item: dict, su: SuAccess,
+                      job: Job) -> tuple[str, str]:
+    """Disable (never uninstall) a preinstalled app using su, for an app the user opted in."""
+    package = item["pkg"]
+    name = item.get("name", package)
+    ok, why = su.available()
+    if not ok:
+        _record(session, package, "disable-su", "Unavailable", why)
+        return "failed", why
+    job.log(f"Using su to disable {name}", None)
+    # The undo command is on disk before the change is made.
+    _add_undo(session, package, name, "disable", [su.enable_command(package)], su=True,
+              note="Disabled using su; undo also runs through su.")
+    result = su.disable(package)
+    text = _out(result)
+    if "disabled" in text.lower() and _package_disabled(adb, package):
+        su.disabled.add(package)
+        session.drop_plain_disable_undo(package)
+        _record(session, package, "disable-su", "Success", text)
+        return "disabled", "Disabled using su."
+    detail = text or "su pm disable-user did not report success"
+    _record(session, package, "disable-su", "Failed", detail)
+    return "failed", f"su could not disable it: {detail}"
+
+
 def _apply_remove(adb: Adb, session: Session, item: dict, sdk: int, policy: str,
-                  job: Job) -> tuple[str, str]:
+                  job: Job, su: SuAccess | None = None) -> tuple[str, str]:
     package = item["pkg"]
     action = item.get("action", "uninstall")
     if action == "mute":
@@ -232,6 +257,13 @@ def _apply_remove(adb: Adb, session: Session, item: dict, sdk: int, policy: str,
         if sdk <= 22:
             return _apply_hide(adb, session, item, job, prefix="Disable failed; ")
         detail = text or "pm disable-user did not report success"
+        # Opt-in: the user chose su for this app, so try a real disable with root first.
+        if su is not None and su.wants(item):
+            status, extra = _apply_su_disable(adb, session, item, su, job)
+            if status == "disabled":
+                _record(session, package, "disable", "Disabled using su", detail)
+                return "disabled", f"Disable refused ({detail}). {extra}"
+            detail = f"{detail} | {extra}"
         # A store ColorOS will not let us disable is muted instead (still quiet, still reversible).
         if item.get("group") == "App stores":
             status, extra = _apply_mute(adb, session, item, sdk, job)
@@ -276,7 +308,10 @@ def _apply_remove(adb: Adb, session: Session, item: dict, sdk: int, policy: str,
         detail = text or "pm uninstall did not report Success"
 
     # Refusal ladder: mute a store, then disable, then restrict/leave.
-    if item.get("uad_list") in {"Oem", "Misc"} and item.get("group") == "App stores":
+    # su is only ever used for the disable step. The uninstall above never uses it.
+    use_su = su is not None and su.wants(item)
+    store_mute = item.get("uad_list") in {"Oem", "Misc"} and item.get("group") == "App stores"
+    if store_mute and not use_su:
         status, extra = _apply_mute(adb, session, item, sdk, job)
         if status == "muted":
             _record(session, package, "uninstall", "Muted instead", detail)
@@ -289,6 +324,17 @@ def _apply_remove(adb: Adb, session: Session, item: dict, sdk: int, policy: str,
         if "disabled" in disabled_text.lower() and _package_disabled(adb, package):
             _record(session, package, "uninstall", "Disabled instead", detail)
             return "disabled", f"Removal refused ({detail}). Disabled instead."
+        if use_su:
+            status, extra = _apply_su_disable(adb, session, item, su, job)
+            if status == "disabled":
+                _record(session, package, "uninstall", "Disabled using su instead", detail)
+                return "disabled", f"Removal refused ({detail}). Normal disable also refused. {extra}"
+            detail = f"{detail} | {extra}"
+    if store_mute and use_su:
+        status, extra = _apply_mute(adb, session, item, sdk, job)
+        if status == "muted":
+            _record(session, package, "uninstall", "Muted instead", detail)
+            return "muted", f"Removal refused ({detail}). {extra}"
     if policy == "restrict":
         status, extra = _apply_restrict(adb, session, item, sdk, job)
         if status == "restricted":
@@ -331,114 +377,71 @@ def _apply_setting(adb: Adb, session: Session, item: dict, job: Job) -> tuple[st
     return "failed", detail
 
 
-def _resolve_launch(adb: Adb, package: str) -> str | None:
-    result = adb.shell(
-        "cmd", "package", "resolve-activity", "--brief",
-        "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER",
-        package, timeout=25,
-    )
-    text = result.stdout.strip()
-    if not text or "ResolverActivity" in text or "No activity" in text:
-        return None
-    for line in text.splitlines():
-        line = line.strip()
-        if "/" in line and " " not in line:
-            component = line
-            if component.startswith(package + "/"):
-                return component
-    return None
+def _scale_text(value: float) -> str:
+    return repr(round(float(value), 2))
 
 
-def _launch_time(adb: Adb, component: str) -> float | None:
-    result = adb.shell("am", "start", "-W", "-n", component, timeout=60)
-    text = result.stdout + "\n" + result.stderr
-    match = None
-    for match in re.finditer(r"TotalTime:\s*([0-9]+)", text):
-        pass
-    if match:
-        return int(match.group(1)) / 1000
-    return None
+def _same_scale(read_back: str, wanted: str) -> bool:
+    try:
+        return abs(float(read_back) - float(wanted)) < 0.001
+    except ValueError:
+        return False
 
 
-def _benchmark(adb: Adb, scan: dict, excluded: set[str], job: Job) -> dict:
-    installed = set(scan.get("packages", {}))
-    protected = set(scan.get("protected", {}))
-    picks: list[str] = []
-    for package in BENCHMARK_PREFERENCE:
-        if package in installed and package not in protected and package not in excluded:
-            picks.append(package)
-        if len(picks) == 2:
-            break
-    if not picks:
-        for package in sorted(installed):
-            if package in protected or package in excluded:
-                continue
-            if package.startswith(("com.android.", "com.google.android.")):
-                picks.append(package)
-            if len(picks) == 2:
-                break
-    results: dict[str, dict] = {}
-    for package in picks:
-        component = _resolve_launch(adb, package)
-        if not component:
-            continue
-        adb.shell("am", "force-stop", package, timeout=20)
-        times: list[float] = []
-        for _ in range(5):
-            value = _launch_time(adb, component)
-            if value is not None:
-                times.append(value)
-        if times:
-            results[package] = {
-                "component": component,
-                "median_s": round(statistics.median(times), 3),
-                "runs_s": [round(value, 3) for value in times],
-            }
-    return results
+def _apply_animation(adb: Adb, session: Session, item: dict, scale: float, job: Job) -> tuple[str, str]:
+    """Set the three animation scales to one value. Previous values are saved for undo first."""
+    wanted = _scale_text(scale)
+    previous: dict[str, str] = {}
+    undo: list[str] = []
+    for key in ANIMATION_KEYS:
+        old = adb.shell("settings", "get", "global", key, timeout=20).stdout.strip()
+        # An unset value means Android's default of 1.
+        previous[key] = old if old and old != "null" else "1.0"
+        undo.append(f"settings put global {key} {previous[key]}")
+    _add_undo(session, "animation_scale", item.get("name", "Animation speed"), "setting", undo)
 
-
-def _apply_optimize(adb: Adb, session: Session, item: dict, scan: dict, selected: list[dict], job: Job) -> tuple[str, str]:
-    excluded = {entry["pkg"] for entry in selected if entry.get("kind") == "remove"}
-    job.log("Measuring app launch times before optimization", 82)
-    before = _benchmark(adb, scan, excluded, job)
-    session.write_json("benchmark_before.json", before)
-    job.log("Running Android's bg-dexopt-job (this can take 5–20 minutes)", 84)
-    result = adb.shell("cmd", "package", "bg-dexopt-job", timeout=1800)
-    text = _out(result)
-    if _disconnected(text):
-        raise ApplyError("The phone disconnected while optimizing apps.")
-    job.log("Measuring app launch times after optimization", 92)
-    after = _benchmark(adb, scan, excluded, job)
-    session.write_json("benchmark_after.json", after)
-    _add_undo(session, "cmd package bg-dexopt-job", item.get("name", "Optimize"), "optimize", [],
-              restorable=False, note="Optimization is a maintenance job; it does not need to be undone.")
-    _record(session, "cmd package bg-dexopt-job", "optimize", "Success" if result.ok else "Failed", text[:300])
-    comparison = []
-    for package, values in before.items():
-        if package in after:
-            comparison.append({
-                "package": package,
-                "before_s": values["median_s"],
-                "after_s": after[package]["median_s"],
-            })
-    if not result.ok and "unknown" in text.lower():
-        return "failed", text or "bg-dexopt-job is not available on this phone"
-    return "optimized", f"{text or 'Completed'}" + (f" ({len(comparison)} apps benchmarked)" if comparison else " (no launch benchmark was possible)")
+    details: list[str] = []
+    failed = 0
+    for key in ANIMATION_KEYS:
+        result = adb.shell("settings", "put", "global", key, wanted, timeout=20)
+        after = adb.shell("settings", "get", "global", key, timeout=20).stdout.strip()
+        if _same_scale(after, wanted):
+            details.append(f"{key}: {previous[key]} -> {after}")
+        else:
+            failed += 1
+            details.append(f"{key} failed: {_out(result) or 'read back ' + repr(after)}")
+    if failed:
+        _record(session, "animation_scale", "setting", "Failed", "; ".join(details))
+        return "failed", "; ".join(details)
+    _record(session, "animation_scale", "setting", "Success", f"scale {wanted}; " + "; ".join(details))
+    return "setting", f"Animation scale {previous[ANIMATION_KEYS[0]]} -> {wanted}"
 
 
 def apply_selection(adb: Adb, session: Session, plan: dict, scan: dict,
-                    selected_ids: list[str], policy: str, job: Job) -> dict:
+                    selected_ids: list[str], policy: str, job: Job,
+                    su_ids: list[str] | None = None, animation_scale: float | None = None) -> dict:
     if scan.get("blocked"):
         raise ApplyError(scan["blocked"])
     items = items_by_id(plan)
     selected = [items[item_id] for item_id in selected_ids if item_id in items and items[item_id].get("kind") != "manual"]
     if not selected:
         raise ApplyError("Nothing was selected.")
+    wants_animation = any(item.get("kind") == "animation" for item in selected)
+    if wants_animation:
+        try:
+            animation_scale = float(animation_scale)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            raise ApplyError("Choose an animation speed on the slider first.")
+        if not (ANIMATION_MIN <= animation_scale <= ANIMATION_MAX):
+            raise ApplyError(f"The animation speed must be between {ANIMATION_MIN:g} and {ANIMATION_MAX:g}.")
     sdk = int(scan.get("device", {}).get("sdk") or 0)
     started = datetime.now().astimezone().isoformat(timespec="seconds")
     results: list[dict] = []
     counts = {"removed": 0, "disabled": 0, "hidden": 0, "muted": 0, "restricted": 0,
-              "setting": 0, "optimized": 0, "failed": 0, "skipped": 0}
+              "setting": 0, "failed": 0, "skipped": 0}
+    # su is opt-in per app: only ids that are selected AND eligible are honoured.
+    chosen = {item["id"] for item in selected}
+    su = SuAccess(adb, {value for value in (su_ids or []) if value in chosen})
 
     total = max(1, len(selected))
     for index, item in enumerate(selected):
@@ -447,13 +450,13 @@ def apply_selection(adb: Adb, session: Session, plan: dict, scan: dict,
         kind = item.get("kind")
         try:
             if kind == "remove":
-                status, detail = _apply_remove(adb, session, item, sdk, policy, job)
+                status, detail = _apply_remove(adb, session, item, sdk, policy, job, su)
             elif kind == "restrict":
                 status, detail = _apply_restrict(adb, session, item, sdk, job)
             elif kind == "setting":
                 status, detail = _apply_setting(adb, session, item, job)
-            elif kind == "optimize":
-                status, detail = _apply_optimize(adb, session, item, scan, selected, job)
+            elif kind == "animation":
+                status, detail = _apply_animation(adb, session, item, animation_scale, job)
             else:
                 status, detail = "skipped", "Unsupported item"
         except ApplyError:
@@ -464,17 +467,21 @@ def apply_selection(adb: Adb, session: Session, plan: dict, scan: dict,
         mapped = {
             "removed": "removed", "disabled": "disabled", "hidden": "hidden",
             "muted": "muted", "restricted": "restricted", "setting": "setting",
-            "optimized": "optimized", "failed": "failed", "skipped": "skipped",
+            "failed": "failed", "skipped": "skipped",
         }.get(status, "failed")
         counts[mapped] = counts.get(mapped, 0) + 1
-        results.append({
+        row = {
             "id": item.get("id"),
             "pkg": item.get("pkg"),
             "name": item.get("name"),
             "action": item.get("action"),
             "status": status,
             "detail": detail,
-        })
+        }
+        if status == "disabled" and item.get("pkg") in su.disabled:
+            row["via"] = "su"
+            counts["su_disabled"] = counts.get("su_disabled", 0) + 1
+        results.append(row)
 
     finished = datetime.now().astimezone().isoformat(timespec="seconds")
     failures = [entry for entry in results if entry["status"] == "failed"]
@@ -482,6 +489,8 @@ def apply_selection(adb: Adb, session: Session, plan: dict, scan: dict,
         "started_at": started,
         "finished_at": finished,
         "policy": policy,
+        "su_ids": sorted(su.allowed_ids),
+        "animation_scale": animation_scale if wants_animation else None,
         "counts": counts,
         "results": results,
         "failures": failures,

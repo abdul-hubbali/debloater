@@ -9,6 +9,8 @@
 
   let state = null;
   let selection = new Set();
+  let animationScale = 0.5; // chosen with the Animation speed slider
+  let suSelection = new Set(); // apps the user allowed to be disabled with su if the normal disable fails
   let planInitialized = false;
   let activeSection = null;
   let searchTerm = "";
@@ -250,7 +252,57 @@
     if (step === "review") renderReview();
     if (step === "apply") renderApply();
     if (step === "restart") renderRestart();
-    if (step === "report") renderReport();
+    if (step === "report") { renderReport(); loadAnimation(); }
+  }
+
+  // -------------------------------------------------------------------------
+  // Animation speed (optional, after the report)
+  // -------------------------------------------------------------------------
+
+  function fmtScale(value) {
+    return `${Number(value)}\u00d7`;
+  }
+
+  function setAnimSlider(value) {
+    $("animSlider").value = String(value);
+    $("animValue").textContent = fmtScale(value);
+  }
+
+  async function loadAnimation() {
+    const demo = !!(state && state.demo);
+    $("animApplyBtn").disabled = demo;
+    if (demo) {
+      $("animStatus").textContent = "Demo mode is read-only. Start Debloater without --demo to change animation speed.";
+      return;
+    }
+    try {
+      const data = await api("/api/animation-read");
+      const values = Object.values(data.values || {}).filter((value) => value != null);
+      const first = values.length ? Number(values[0]) : 1;
+      if (Number.isFinite(first)) setAnimSlider(Math.min(2, first));
+      const mixed = new Set(values).size > 1;
+      $("animStatus").textContent = mixed
+        ? "The three scales currently differ; applying sets them all to the same value."
+        : "Keeps the phone connected. Takes effect immediately; some apps need a restart to notice.";
+    } catch (error) {
+      $("animStatus").textContent = `Could not read the current speed: ${error.message}`;
+    }
+  }
+
+  async function applyAnimation() {
+    const scale = Number($("animSlider").value);
+    $("animApplyBtn").disabled = true;
+    try {
+      const data = await post("/api/animation", { scale });
+      setAnimSlider(data.scale);
+      $("animStatus").textContent = `Animation speed set to ${fmtScale(data.scale)}. Undo all changes also restores the previous values.`;
+      state = await api("/api/state");
+    } catch (error) {
+      $("animStatus").textContent = error.message;
+      showBanner(error.message);
+    } finally {
+      $("animApplyBtn").disabled = !!(state && state.demo);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -273,12 +325,16 @@
   function ensureSelection() {
     if (!state || !state.plan) {
       selection.clear();
+      suSelection.clear();
       planInitialized = false;
       return;
     }
     const valid = new Set(allSelectableItems().map((item) => item.id));
     for (const id of Array.from(selection)) {
       if (!valid.has(id)) selection.delete(id);
+    }
+    for (const id of Array.from(suSelection)) {
+      if (!valid.has(id)) suSelection.delete(id);
     }
     if (!planInitialized) {
       applyPreset("recommended", false);
@@ -323,6 +379,12 @@
 
     document.querySelectorAll("[data-select]").forEach((input) => {
       input.checked = selection.has(input.dataset.select);
+    });
+    document.querySelectorAll("[data-su]").forEach((input) => {
+      const id = input.dataset.su;
+      if (!selection.has(id)) suSelection.delete(id);
+      input.disabled = !selection.has(id);
+      input.checked = suSelection.has(id) && selection.has(id);
     });
     document.querySelectorAll("[data-group-select]").forEach((input) => {
       if (!state || !state.plan) return;
@@ -456,8 +518,45 @@
   function actionLabel(action) {
     return ({
       uninstall: "Remove", disable: "Disable", hide: "Hide", mute: "Mute",
-      restrict: "Restrict", setting: "Change setting", optimize: "Optimize",
+      restrict: "Restrict", setting: "Change setting", animation: "Animation speed",
     })[action] || action;
+  }
+
+  function scaleLabel(value) {
+    const v = Number(value);
+    if (v === 0) return "Off (no animations)";
+    if (Math.abs(v - 1) < 0.001) return "1\u00d7 (normal)";
+    const factor = 1 / v;
+    const text = factor >= 10 ? Math.round(factor) : Number(factor.toFixed(1));
+    return `${Number(v.toFixed(2))}\u00d7 (${text}\u00d7 ${v < 1 ? "faster" : "slower"})`;
+  }
+
+  function animationHtml(item) {
+    const min = item.min ?? 0, max = item.max ?? 2, step = item.step ?? 0.05;
+    const current = Number(item.current ?? 1);
+    return `<div class="anim-opt">
+      <div class="anim-row">
+        <input type="range" data-anim min="${esc(min)}" max="${esc(max)}" step="${esc(step)}"
+          value="${esc(animationScale)}" aria-label="Animation speed scale">
+        <output class="anim-value" data-anim-value>${esc(scaleLabel(animationScale))}</output>
+      </div>
+      <div class="anim-presets">
+        ${[[0, "Off"], [0.5, "0.5\u00d7"], [1, "Normal"]].map(([value, label]) =>
+          `<button type="button" class="chip-btn" data-anim-preset="${value}">${esc(label)}</button>`).join("")}
+        <span class="fine-print">Now on the phone: ${esc(Number(current.toFixed(2)))}\u00d7</span>
+      </div>
+    </div>`;
+  }
+
+  function suOptionHtml(item) {
+    if (!item.su_eligible) return "";
+    const on = suSelection.has(item.id) && selection.has(item.id);
+    const off = selection.has(item.id) ? "" : "disabled";
+    return `<label class="su-opt" title="Optional. Needs a rooted phone. su is only used to disable the app, never to uninstall it.">
+      <input type="checkbox" data-su="${esc(item.id)}" ${on ? "checked" : ""} ${off}
+        aria-label="Use su to disable ${esc(item.name)} if the normal disable fails">
+      <span>If disabling fails, try with <code>su</code> (rooted phones only)</span>
+    </label>`;
   }
 
   function itemHtml(item) {
@@ -497,6 +596,8 @@
           <code>${esc(item.pkg || "")}</code>
           ${flags.join("")}
         </div>
+        ${suOptionHtml(item)}
+        ${item.kind === "animation" ? animationHtml(item) : ""}
         <button class="details-btn" type="button">Details</button>
         <div class="details">
           <dl>${details.map(([label, value]) => `<dt>${esc(label)}</dt><dd>${esc(value || "")}</dd>`).join("")}</dl>
@@ -662,9 +763,10 @@
     const stats = [
       ["Removed", counts.removed || 0, "good"],
       ["Disabled", (counts.disabled || 0) + (counts.hidden || 0), ""],
+      ...(counts.su_disabled ? [["Disabled via su", counts.su_disabled, ""]] : []),
       ["Muted", counts.muted || 0, ""],
       ["Restricted", counts.restricted || 0, ""],
-      ["Settings", (counts.setting || 0) + (counts.optimized || 0), ""],
+      ["Settings", counts.setting || 0, ""],
       ["Failed", counts.failed || 0, counts.failed ? "bad" : ""],
     ];
     $("applyStats").innerHTML = stats.map(([label, value, tone]) =>
@@ -813,6 +915,32 @@
       `<p class="muted">No session files were found.</p>`;
 
     $("newRoundBtn").disabled = false;
+    renderOptimize(report);
+  }
+
+  function renderOptimize(report) {
+    const result = report.optimize || state.optimize_summary;
+    const sdk = Number((report.device || {}).sdk || (state.device || {}).sdk || 0);
+    const button = $("optimizeBtn");
+    $("optimizeIntro").classList.toggle("hidden", !!result);
+    $("optimizeResult").classList.toggle("hidden", !result);
+    $("optimizePill").textContent = result ? (result.ok ? "done" : "did not run") : "optional";
+    $("optimizePill").className = `pill ${result ? (result.ok ? "good" : "warn") : ""}`;
+    const unsupported = sdk && sdk < 24;
+    button.disabled = !!(state.demo || unsupported);
+    $("optimizeHint").textContent = state.demo
+      ? "Demo mode is read-only."
+      : unsupported
+        ? "This needs Android 7 (SDK 24) or newer."
+        : "Keep the phone connected and unlocked while it runs.";
+    if (!result) return;
+    const launches = result.launch_times || [];
+    $("optimizeResult").innerHTML = `<p class="muted">${esc(result.ok ? "Android finished optimizing apps." : "Android did not run the optimization.")} ${esc(result.detail || "")}</p>` +
+      (launches.length
+        ? `<div class="table-wrap"><table class="data-table"><thead><tr><th>App</th><th>Launch before</th><th>Launch after</th><th>Change</th></tr></thead><tbody>` +
+          launches.map((row) => `<tr><td>${esc(row.package)}</td><td>${esc(Number(row.before_s).toFixed(3))} s</td><td>${esc(Number(row.after_s).toFixed(3))} s</td><td>${esc((row.change_s > 0 ? "+" : "") + Number(row.change_s).toFixed(3))} s</td></tr>`).join("") +
+          `</tbody></table></div><p class="fine-print">Median of five runs for a sample of apps, not a guarantee for every app. The result is also added to report.md.</p>`
+        : `<p class="fine-print">No launch-time comparison was possible on this phone.</p>`);
   }
 
   // -------------------------------------------------------------------------
@@ -899,6 +1027,7 @@
     planInitialized = false;
     activeSection = null;
     selection.clear();
+    suSelection.clear();
     const result = await runJob(post("/api/scan", {}), "Scanning the phone");
     if (result) {
       goStep("review");
@@ -913,15 +1042,44 @@
     const ids = Array.from(selection);
     if (!ids.length) return;
     const policy = $("refusePolicy").value;
+    const suIds = ids.filter((id) => suSelection.has(id));
+    const suNote = suIds.length
+      ? ` ${plural(suIds.length, "app")} may be disabled using su if the normal disable fails. ` +
+        "Watch the phone: your root manager may ask you to allow it. su is never used to uninstall."
+      : "";
+    const animNote = allSelectableItems().some((item) => item.kind === "animation" && selection.has(item.id))
+      ? ` Animation speed will be set to ${scaleLabel(animationScale)}.` : "";
     const yes = await confirmDialog(
       "Apply these changes?",
       `${plural(ids.length, "change")} will be applied to the phone. The undo file is written before the first change. ` +
-      "Keep the cable connected and do not turn the phone off.",
+      "Keep the cable connected and do not turn the phone off." + animNote + suNote,
       "Apply changes",
     );
     if (!yes) return;
-    const result = await runJob(post("/api/apply", { ids, policy }), "Applying changes");
+    const animationItem = allSelectableItems().find((item) => item.kind === "animation" && selection.has(item.id));
+    const payload = { ids, policy, su_ids: suIds };
+    if (animationItem) payload.animation_scale = animationScale;
+    const result = await runJob(post("/api/apply", payload), "Applying changes");
     if (result) goStep("apply");
+  }
+
+  async function optimizeApps() {
+    if (state && state.demo) {
+      showBanner("Demo mode is read-only. Start Debloater without --demo to use a real phone.", "warn");
+      return;
+    }
+    const yes = await confirmDialog(
+      "Optimize apps now?",
+      "Android will optimize apps for 5–20 minutes. The phone may get warm and slow. Keep it connected and unlocked. " +
+      "This changes nothing that needs undoing, and you can skip it.",
+      "Optimize apps",
+    );
+    if (!yes) return;
+    const result = await runJob(post("/api/optimize", {}), "Optimizing apps");
+    if (result) {
+      goStep("report");
+      showBanner("Optimization finished. The result was added to report.md.", "good");
+    }
   }
 
   async function undoNow() {
@@ -979,6 +1137,7 @@
     );
     if (!yes) return;
     selection.clear();
+    suSelection.clear();
     planInitialized = false;
     activeSection = null;
     const result = await runJob(post("/api/scan", {}), "Scanning the phone again");
@@ -1087,9 +1246,36 @@
       renderReview();
     });
 
+    function selectAnimationItem() {
+      const item = allSelectableItems().find((entry) => entry.kind === "animation");
+      if (item && !selection.has(item.id)) {
+        selection.add(item.id);
+        markPresetCustom();
+        updateSelectionUI();
+      }
+    }
+
+    function setAnimationScale(value, syncSlider) {
+      animationScale = Math.min(2, Math.max(0, Math.round(Number(value) * 100) / 100));
+      document.querySelectorAll("[data-anim-value]").forEach((node) => { node.textContent = scaleLabel(animationScale); });
+      if (syncSlider) document.querySelectorAll("[data-anim]").forEach((node) => { node.value = animationScale; });
+    }
+
+    // While dragging, only update the label; re-rendering would drop the slider.
+    $("sectionContent").addEventListener("input", (event) => {
+      if (event.target.matches("[data-anim]")) setAnimationScale(event.target.value, false);
+    });
+
     $("sectionContent").addEventListener("change", (event) => {
       const input = event.target;
-      if (input.matches("[data-select]")) {
+      if (input.matches("[data-anim]")) {
+        setAnimationScale(input.value, false);
+        selectAnimationItem();
+      } else if (input.matches("[data-su]")) {
+        if (input.checked) suSelection.add(input.dataset.su);
+        else suSelection.delete(input.dataset.su);
+        updateSelectionUI();
+      } else if (input.matches("[data-select]")) {
         if (input.checked) selection.add(input.dataset.select);
         else selection.delete(input.dataset.select);
         markPresetCustom();
@@ -1109,6 +1295,12 @@
     });
 
     $("sectionContent").addEventListener("click", (event) => {
+      const preset = event.target.closest("[data-anim-preset]");
+      if (preset) {
+        setAnimationScale(preset.dataset.animPreset, true);
+        selectAnimationItem();
+        return;
+      }
       const button = event.target.closest(".details-btn");
       if (button) {
         const item = button.closest(".item");
@@ -1116,6 +1308,11 @@
       }
     });
 
+    $("animSlider").addEventListener("input", (event) => setAnimSlider(event.target.value));
+    document.querySelectorAll("[data-anim]").forEach((button) => {
+      button.addEventListener("click", () => setAnimSlider(button.dataset.anim));
+    });
+    $("animApplyBtn").addEventListener("click", applyAnimation);
     $("applyBtn").addEventListener("click", applyChanges);
     $("goRestartBtn").addEventListener("click", () => {
       if (state.phase === "restarted" || state.phase === "reported") goStep("restart");
@@ -1128,6 +1325,7 @@
     $("finishBtn").addEventListener("click", finishAndMeasure);
     $("downloadReportBtn").addEventListener("click", () => { window.location.href = downloadUrl("report.md"); });
     $("newRoundBtn").addEventListener("click", newRound);
+    $("optimizeBtn").addEventListener("click", optimizeApps);
 
     document.querySelectorAll("#testChecklist input[type=checkbox]").forEach((input) => {
       input.addEventListener("change", () => {

@@ -143,7 +143,9 @@ def demo_scan() -> dict:
         },
         "packages": packages,
         "protected": PROTECTED,
-        "settings": {"wifi_scan_always_enabled": "1", "ble_scan_always_enabled": "1"},
+        "settings": {"wifi_scan_always_enabled": "1", "ble_scan_always_enabled": "1",
+                     "window_animation_scale": "1.0", "transition_animation_scale": "1.0",
+                     "animator_duration_scale": "1.0"},
         "measurements": {
             "df": {"used_mb": 88123.0, "free_mb": 37555.0, "total_mb": 125678.0},
             "meminfo": {"total_mb": 7800.0, "free_mb": 2100.0, "used_mb": 5700.0, "pss_mb": {}},

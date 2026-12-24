@@ -154,6 +154,11 @@ class Session:
         sh = [self._adb_bootstrap("sh")]
         for entry in reversed(shown):
             for command in entry.get("undo_shell", []):
+                if entry.get("su"):
+                    # Quote the whole "su -c '...'" string so adb passes it to the phone intact.
+                    bat.append(f'%ADB% shell "{command}"')
+                    sh.append(f'"$ADB" shell "{command}"')
+                    continue
                 bat.append(f"%ADB% shell {command}")
                 sh.append(f'"$ADB" shell {command}')
             for command in entry.get("undo_shell_direct", []):
@@ -175,6 +180,21 @@ class Session:
 
     def append_undo(self, entry: dict) -> None:
         self.undo.append(entry)
+        write_text(self.directory / "undo_records.json", json.dumps(self.undo, indent=2))
+        self.rebuild_rollback_files()
+
+    def drop_plain_disable_undo(self, package: str) -> None:
+        """Forget the non-su "pm enable" undo entries for a package.
+
+        Used after su disabled it: the shell was refused the disable, so it would be
+        refused the enable too, and the su entry already restores it.
+        """
+        kept = [entry for entry in self.undo
+                if not (entry.get("package") == package and entry.get("action") == "disable"
+                        and not entry.get("su"))]
+        if len(kept) == len(self.undo):
+            return
+        self.undo[:] = kept
         write_text(self.directory / "undo_records.json", json.dumps(self.undo, indent=2))
         self.rebuild_rollback_files()
 
@@ -223,6 +243,7 @@ class AppState:
         self.undo_summary: dict | None = None
         self.restart_summary: dict | None = None
         self.report: dict | None = None
+        self.optimize_summary: dict | None = None
         self.started_at = now_iso()
         self.last_scan_at: str | None = None
         self.settings_path = app_data_dir() / "settings.json"
@@ -265,6 +286,7 @@ class AppState:
         self.undo_summary = None
         self.restart_summary = None
         self.report = None
+        self.optimize_summary = None
         self.phase = "connected" if self.serial else "idle"
 
     def summary(self) -> dict:
@@ -301,6 +323,7 @@ class AppState:
             "undo_summary": self.undo_summary,
             "restart_summary": self.restart_summary,
             "report": self.report,
+            "optimize_summary": self.optimize_summary,
             "job": self.jobs.current.as_dict() if self.jobs.current else None,
             "files": sorted(path.name for path in self.session.directory.iterdir() if path.is_file()) if self.session.directory.exists() else [],
         }
