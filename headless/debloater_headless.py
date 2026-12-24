@@ -20,10 +20,12 @@ from debloater import APP_NAME, __version__  # noqa: E402
 from debloater.adb import Adb, AdbError, adb_install_hint  # noqa: E402
 from debloater.app import _review_markdown  # noqa: E402
 from debloater.apply import ApplyError, apply_selection  # noqa: E402
+from debloater.catalog import ANIMATION_MAX, ANIMATION_MIN  # noqa: E402
 from debloater.catalog import build_plan, items_by_id  # noqa: E402
 from debloater.demo import UAD as DEMO_UAD  # noqa: E402
 from debloater.demo import demo_scan  # noqa: E402
 from debloater.finish import VerifyError, collect_after, restart_phone  # noqa: E402
+from debloater.optimize import OptimizeError, run_optimize  # noqa: E402
 from debloater.scan import ScanError, scan_phone  # noqa: E402
 from debloater.uad import load_uad  # noqa: E402
 from debloater.undo import undo_all  # noqa: E402
@@ -262,6 +264,8 @@ def decide_selection(plan: dict, args, prompt: Prompter) -> list[str]:
         return parse_ids(args.select, plan)
     if args.preset:
         return preset_ids(plan, args.preset)
+    if args.animation_scale is not None:
+        return []  # an animation-speed-only run: the flag adds that item itself
     if not prompt.interactive:
         raise ValueError("Nothing to apply. Use --preset minimal|recommended or --select IDS (or run in a terminal).")
     minimal, recommended = preset_ids(plan, "minimal"), preset_ids(plan, "recommended")
@@ -291,6 +295,55 @@ def decide_selection(plan: dict, args, prompt: Prompter) -> list[str]:
         say("Please enter 1, 2, 3, 4 or q.")
 
 
+def choose_su_apps(valid: dict, ids: list[str], args, prompt: Prompter) -> list[str]:
+    """Which selected apps may be disabled with su if the normal disable fails (opt-in, per app)."""
+    eligible = [i for i in ids if valid[i].get("su_eligible")]
+    if args.su_for:
+        wanted = {p.strip() for p in args.su_for.split(",") if p.strip()}
+        by_pkg = {valid[i].get("pkg"): i for i in ids}
+        missing = sorted(wanted - set(by_pkg))
+        if missing:
+            raise ValueError("--su-for names apps that are not selected: " + ", ".join(missing))
+        bad = sorted(p for p in wanted if by_pkg[p] not in eligible)
+        if bad:
+            raise ValueError("su is only offered for preinstalled apps that are disabled or removed. Not eligible: "
+                             + ", ".join(bad))
+        return [by_pkg[p] for p in sorted(wanted)]
+    if not eligible or not prompt.interactive or args.yes:
+        return []
+    say("")
+    say("Optional: for rooted phones, su can disable an app that the phone refuses to disable normally.")
+    say("It is never used to uninstall. These selected apps are eligible:")
+    for item_id in eligible:
+        say(f"  {item_id:<5} {clip(valid[item_id].get('name'), 32):<32} {valid[item_id].get('pkg')}")
+    answer = prompt.ask("Item IDs that may use su (comma-separated, blank for none): ", "")
+    picked = [part.strip() for part in answer.replace(" ", ",").split(",") if part.strip()]
+    unknown = [i for i in picked if i not in eligible]
+    if unknown:
+        raise ValueError("Not eligible for su: " + ", ".join(unknown[:8]))
+    return list(dict.fromkeys(picked))
+
+
+def choose_animation_scale(valid: dict, ids: list[str], args, prompt: Prompter) -> float | None:
+    """The animation speed to apply, when the Animation speed item is part of the selection."""
+    item_ids = [i for i in ids if valid[i].get("kind") == "animation"]
+    if not item_ids:
+        return None
+    lo, hi = ANIMATION_MIN, ANIMATION_MAX
+    scale = args.animation_scale
+    if scale is None:
+        if not prompt.interactive:
+            raise ValueError("Animation speed is selected but no value was given. Add --animation-scale 0.5 (0 to 2).")
+        answer = prompt.ask(f"Animation speed, {lo:g} (off) to {hi:g}; 1 is normal, 0.5 is twice as fast [0.5]: ", "0.5")
+        try:
+            scale = float(answer)
+        except ValueError:
+            raise ValueError(f"Not a number: {answer!r}")
+    if not (lo <= scale <= hi):
+        raise ValueError(f"The animation speed must be between {lo:g} and {hi:g}.")
+    return scale
+
+
 def apply_flow(state: AppState, adb: Adb, args, prompt: Prompter) -> int:
     plan, scan = state.plan, state.scan
     if scan.get("blocked"):
@@ -305,6 +358,12 @@ def apply_flow(state: AppState, adb: Adb, args, prompt: Prompter) -> int:
         skip = {p.strip() for p in args.exclude.split(",") if p.strip()}
         valid = items_by_id(plan)
         ids = [i for i in ids if valid[i].get("pkg") not in skip]
+    if args.animation_scale is not None:
+        animation_id = next((i for i, entry in items_by_id(plan).items() if entry.get("kind") == "animation"), None)
+        if animation_id is None:
+            err("This review list has no Animation speed item.")
+            return EXIT_USAGE
+        ids.append(animation_id)
     ids = list(dict.fromkeys(ids))
     if not ids:
         say("Nothing selected. No changes were made.")
@@ -316,8 +375,20 @@ def apply_flow(state: AppState, adb: Adb, args, prompt: Prompter) -> int:
     for item_id in ids:
         item = valid[item_id]
         say(f"  {item_id:<5} {clip(item.get('name'), 32):<32} {item.get('action', ''):<9} {item.get('pkg')}")
+    try:
+        animation_scale = choose_animation_scale(valid, ids, args, prompt)
+        su_ids = choose_su_apps(valid, ids, args, prompt)
+    except ValueError as exc:
+        err(str(exc))
+        return EXIT_USAGE
+
     say("")
     say("Undo files are written before each change. Policy for apps that refuse to disable: " + args.policy)
+    if animation_scale is not None:
+        say(f"Animation speed will be set to {animation_scale:g}x (1 is normal).")
+    if su_ids:
+        say("su fallback (disable only, never uninstall) allowed for: "
+            + ", ".join(valid[i].get("pkg", i) for i in su_ids))
     if not args.yes:
         if not prompt.interactive:
             err("Refusing to change the phone without confirmation. Add --yes to confirm in scripts.")
@@ -329,7 +400,7 @@ def apply_flow(state: AppState, adb: Adb, args, prompt: Prompter) -> int:
     say("")
     job = CliJob("apply")
     try:
-        summary = apply_selection(adb, state.session, plan, scan, ids, args.policy, job)
+        summary = apply_selection(adb, state.session, plan, scan, ids, args.policy, job, su_ids, animation_scale)
     except (ApplyError, AdbError) as exc:
         err(f"Apply stopped: {exc}")
         return EXIT_FAILED_CHANGES
@@ -354,9 +425,10 @@ def apply_flow(state: AppState, adb: Adb, args, prompt: Prompter) -> int:
             state.phase = "restarted"
         except (VerifyError, AdbError) as exc:
             err(f"Restart problem: {exc}")
-    if args.report or (prompt.interactive and not args.no_report and state.phase == "restarted"
+    if args.report or args.optimize or (prompt.interactive and not args.no_report and state.phase == "restarted"
                        and prompt.yes("\nMeasure the phone and write the report now?", default=True)):
         make_report(state, adb, args)
+        optimize_step(state, adb, args, prompt)
     else:
         say("\nTest calls, SMS, mobile data, Wi-Fi, camera, notifications, alarms, Play Store and banking apps.")
     return EXIT_FAILED_CHANGES if failed else EXIT_OK
@@ -394,6 +466,30 @@ def make_report(state: AppState, adb: Adb, args) -> None:
     for note in report.get("warnings", []):
         say("Note: " + clip(note, width() - 6))
     say(f"\nFull report: {state.session.directory / 'report.md'}")
+
+
+def optimize_step(state: AppState, adb: Adb, args, prompt: Prompter) -> None:
+    """Optional last step, only after the report exists. Never runs unless asked for."""
+    if state.phase != "reported" or args.no_optimize:
+        return
+    if not args.optimize:
+        if not prompt.interactive or args.yes:
+            return
+        say("")
+        say("Optional last step: let Android optimize apps now (5-20 minutes, phone may get warm).")
+        if not prompt.yes("Optimize apps now?", default=False):
+            return
+    say("")
+    try:
+        summary = run_optimize(adb, state.session, state.scan, state.apply_summary, state.report, CliJob("optimize"))
+    except (OptimizeError, AdbError) as exc:
+        err(f"Optimize problem: {exc}")
+        return
+    state.optimize_summary = summary
+    say("Optimization " + ("completed." if summary.get("ok") else "did not run: " + str(summary.get("detail"))))
+    for row in summary.get("launch_times", []):
+        say(f"  {clip(row['package'], 44):<44} {row['before_s']:.3f} s -> {row['after_s']:.3f} s")
+    say(f"Added to: {state.session.directory / 'report.md'}")
 
 
 def undo_flow(adb: Adb, target: str, yes: bool, prompt: Prompter) -> int:
@@ -460,11 +556,20 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--exclude", default="", help="comma-separated package names to leave out")
     p.add_argument("--policy", choices=["restrict", "leave"], default="restrict",
                    help="for apps that refuse to disable: restrict background use (default) or leave alone")
+    p.add_argument("--animation-scale", type=float, default=None, metavar="0-2",
+                   help="set window, transition and animator animation speed (1 = normal, 0.5 = twice as fast, "
+                        "0 = off); adds the Animation speed change to the selection")
+    p.add_argument("--su-for", default="",
+                   help="comma-separated package names that may be disabled with su if the normal disable fails "
+                        "(opt-in, preinstalled apps only; su is never used to uninstall)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation (for scripts)")
     p.add_argument("--restart", action="store_true", help="restart the phone after applying")
     p.add_argument("--no-restart", action="store_true", help="never offer a restart")
     p.add_argument("--report", action="store_true", help="measure and write the before/after report after applying")
     p.add_argument("--no-report", action="store_true", help="never offer the report")
+    p.add_argument("--optimize", action="store_true",
+                   help="optional last step: after the report, run Android's app optimization (needs the report; 5-20 min)")
+    p.add_argument("--no-optimize", action="store_true", help="never offer the optimize step")
     p.add_argument("--min-uptime", type=int, default=180, help="seconds the phone must be up before measuring (default 180)")
     p.add_argument("--undo", metavar="latest|FOLDER", help="undo the changes recorded in a session and exit")
     p.add_argument("--refresh-uad", action="store_true", help="re-download the UAD-ng list before scanning")

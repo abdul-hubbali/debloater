@@ -548,7 +548,6 @@ GROUP_ORDER = [
     "Apps you may use",
     "Rarely used apps",
     "Background scanning",
-    "Speed up apps",
 ]
 
 
@@ -640,11 +639,10 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
     restrict = Section("restrict", "Restrict apps",
                        "These stay installed and open normally; they just cannot run in the background.")
     settings = Section("settings", "Settings", "A few safe system settings.")
-    optimize = Section("optimize", "Optimize", "Optional. Takes time and keeps the phone connected.")
     manual = Section("manual", "Do these yourself",
                      "These need a tap on the phone and cannot be changed over ADB.")
 
-    counters = {"A": 0, "F": 0, "R": 0, "D": 0, "E": 0, "P": 0, "Y": 0, "B": 0, "S": 0, "O": 0}
+    counters = {"A": 0, "F": 0, "R": 0, "D": 0, "E": 0, "P": 0, "Y": 0, "B": 0, "S": 0, "O": 0, "N": 0}
     warnings: list[str] = []
     done: list[str] = []
     candidates: list[dict] = []
@@ -691,9 +689,15 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
                 affects = (affects + ". " if affects else "") + "The undo file cannot restore a downloaded-type app."
         if not affects:
             affects = "No other effect was found."
+        kind = "remove" if group not in {"Rarely used apps"} else "restrict"
+        # su may be offered as an opt-in way to *disable* a preinstalled app that the
+        # phone refuses to disable normally. Never for downloaded apps, mute-only
+        # stores or restrict items, and never for uninstalling.
+        su_eligible = (kind == "remove" and not is_downloaded
+                       and action in {"uninstall", "disable"} and sdk >= 23)
         item = {
             "id": next_id(prefix),
-            "kind": "remove" if group not in {"Rarely used apps"} else "restrict",
+            "kind": kind,
             "pkg": package,
             "name": item_name,
             "summary": item_summary,
@@ -705,6 +709,7 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             "action": action,
             "group": group,
             "downloaded": is_downloaded,
+            "su_eligible": su_eligible,
             "refuse": refuse,
             "uad": (meta or {}).get("removal", ""),
             "uad_list": (meta or {}).get("list", ""),
@@ -897,20 +902,21 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
             "old": old, "new": "0", "downloaded": False, "refuse": False,
         })
 
-    # Optimize
-    if sdk >= 24:
-        optimize.add("Speed up apps", {
-            "id": next_id("O"), "kind": "optimize", "pkg": "cmd package bg-dexopt-job",
-            "name": "Optimize apps now",
-            "summary": "Runs Android's app optimization now instead of overnight. Takes 5–20 minutes.",
-            "does": "Runs Android's own bg-dexopt-job. The phone may get warm and slow while it works.",
-            "lose": "Nothing. Keep the phone connected.",
-            "affects": "App launch times are measured before and after when a launchable app is available.",
-            "risk": "safe", "level": 2, "action": "optimize", "group": "Speed up apps",
-            "downloaded": False, "refuse": False,
-        })
-    else:
-        done.append("Optimize apps (needs Android 7 / SDK 24 or newer)")
+    # Animation speed: one item with a slider. Never pre-selected.
+    old_scales = {key: before_settings.get(key) for key in ANIMATION_KEYS}
+    settings.add("Animation speed", {
+        "id": next_id("N"), "kind": "animation", "pkg": "animation_scale", "name": "Animation speed",
+        "summary": "Make window, transition and animator animations faster, slower or switch them off.",
+        "does": "Changes three Android global settings: window_animation_scale, "
+                "transition_animation_scale and animator_duration_scale. 1x is normal, 0.5x is twice as fast, "
+                "0 turns animations off.",
+        "lose": "Nothing is removed. Very low values can make the phone feel abrupt.",
+        "affects": "Only how fast the system animates. Your previous values are saved for undo.",
+        "risk": "safe", "level": 0, "action": "animation", "group": "Animation speed",
+        "old": old_scales, "current": current_animation_scale(old_scales),
+        "min": ANIMATION_MIN, "max": ANIMATION_MAX, "step": ANIMATION_STEP, "suggested": 0.5,
+        "downloaded": False, "refuse": False,
+    })
 
     # Manual tips
     brand = scan.get("device", {}).get("skin_key", "generic")
@@ -945,8 +951,7 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
     sections = [
         remove.as_dict(remove_groups),
         restrict.as_dict(["Rarely used apps"]),
-        settings.as_dict(["Background scanning"]),
-        optimize.as_dict(["Speed up apps"]),
+        settings.as_dict(["Animation speed", "Background scanning"]),
         manual.as_dict(["Manual"]),
     ]
     total_candidates = len(candidates)
@@ -970,6 +975,22 @@ def build_plan(scan: dict, uad: dict[str, dict], uad_meta: dict) -> dict:
         "brand": brand,
         "blocked": scan.get("blocked"),
     }
+
+
+ANIMATION_KEYS = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
+ANIMATION_MIN, ANIMATION_MAX, ANIMATION_STEP = 0.0, 2.0, 0.05
+
+
+def current_animation_scale(values: dict) -> float:
+    """The scale the phone uses now. An unset value means Android's default of 1."""
+    for key in ANIMATION_KEYS:
+        try:
+            value = float(str(values.get(key)).strip())
+        except (TypeError, ValueError):
+            continue
+        if 0 <= value <= 100:
+            return value
+    return 1.0
 
 
 def selection_ids(plan: dict) -> set[str]:

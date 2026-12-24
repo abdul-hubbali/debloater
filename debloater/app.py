@@ -15,11 +15,13 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from . import APP_NAME, __version__
 from .adb import Adb, AdbError, adb_install_hint
+from .animations import AnimationError, read_scales, set_scales
 from .apply import ApplyError, apply_selection
-from .catalog import build_plan, items_by_id
+from .catalog import ANIMATION_MAX, ANIMATION_MIN, build_plan, items_by_id
 from .demo import UAD as DEMO_UAD
 from .demo import demo_scan
 from .finish import VerifyError, collect_after, restart_phone
+from .optimize import OptimizeError, append_to_report as append_optimize_to_report, run_optimize
 from .scan import ScanError, scan_phone
 from .uad import load_uad
 from .undo import undo_all
@@ -164,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             self._serve_index()
             return
-        if path in {"/static/app.js", "/static/style.css", "/static/theme.js"}:
+        if path in {"/static/app.js", "/static/style.css", "/static/theme.js", "/static/figure.js"}:
             self._serve_static(path.rsplit("/", 1)[-1])
             return
         if path == "/favicon.ico":
@@ -278,8 +280,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/report":
             self._report(data)
             return
+        if path == "/api/optimize":
+            self._optimize()
+            return
         if path == "/api/undo":
             self._undo()
+            return
+        if path == "/api/animation-read":
+            self._animation(None)
+            return
+        if path == "/api/animation":
+            self._animation(data)
             return
         if path == "/api/quit":
             self._json({"ok": True})
@@ -473,21 +484,41 @@ class Handler(BaseHTTPRequestHandler):
         policy = data.get("policy") or "restrict"
         if policy not in {"restrict", "leave"}:
             raise ApiError("policy must be 'restrict' or 'leave'.")
+        su_ids = data.get("su_ids") or []
+        if not isinstance(su_ids, list) or not all(isinstance(value, str) for value in su_ids):
+            raise ApiError("su_ids must be a list of item ids.")
+        for value in su_ids:
+            item = valid.get(value)
+            if value not in ids or not item:
+                raise ApiError(f"su can only be used for selected apps: {value}")
+            if not item.get("su_eligible"):
+                raise ApiError(f"su is not available for {item.get('name') or value}. "
+                               "It is only offered for preinstalled apps that are disabled or removed.")
+        animation_scale = data.get("animation_scale")
+        if any(item.get("kind") == "animation" for item in selected):
+            if isinstance(animation_scale, bool) or not isinstance(animation_scale, (int, float)):
+                raise ApiError("animation_scale is required (a number) when Animation speed is selected.")
+            if not (ANIMATION_MIN <= animation_scale <= ANIMATION_MAX):
+                raise ApiError(f"animation_scale must be between {ANIMATION_MIN:g} and {ANIMATION_MAX:g}.")
+        else:
+            animation_scale = None
         state.phase = "applying"
         try:
             job = state.jobs.start(
                 "apply", self._run_apply, adb, state.plan, state.scan,
-                [value for value in ids], policy,
+                [value for value in ids], policy, list(dict.fromkeys(su_ids)), animation_scale,
             )
         except Exception:
             state.phase = "scanned"
             raise
         self._json({"job": job.as_dict()})
 
-    def _run_apply(self, job, adb: Adb, plan: dict, scan: dict, ids: list[str], policy: str):
+    def _run_apply(self, job, adb: Adb, plan: dict, scan: dict, ids: list[str], policy: str,
+                   su_ids: list[str] | None = None, animation_scale: float | None = None):
         state = self.server.state
         try:
-            summary = apply_selection(adb, state.session, plan, scan, ids, policy, job)
+            summary = apply_selection(adb, state.session, plan, scan, ids, policy, job, su_ids,
+                                      animation_scale)
             state.apply_summary = summary
             state.phase = "applied"
             job.log("Now restart the phone and test the basics", 85)
@@ -534,12 +565,56 @@ class Handler(BaseHTTPRequestHandler):
             report = collect_after(adb, state.session, state.scan, state.plan,
                                    state.apply_summary, job, min_uptime=min_uptime,
                                    restarted=restarted)
+            if state.optimize_summary:  # a rebuilt report keeps the optional step's result
+                append_optimize_to_report(state.session, state.optimize_summary)
+                report = {**report, "optimize": state.optimize_summary}
             state.report = report
             state.phase = "reported"
             job.log("Report ready", 99)
             return {"report": report, "state": state.summary()}
         except (VerifyError, AdbError) as exc:
             raise RuntimeError(str(exc))
+
+    def _optimize(self):
+        state = self.server.state
+        self._require_real_phone(state)
+        if state.phase != "reported" or not state.report:
+            raise ApiError("Optimizing is the last step. Build the report first.")
+        if state.optimize_summary:
+            raise ApiError("Apps were already optimized in this round. Scan again for another round.")
+        adb = self._adb()
+        job = state.jobs.start("optimize", self._run_optimize, adb)
+        self._json({"job": job.as_dict()})
+
+    def _run_optimize(self, job, adb: Adb):
+        state = self.server.state
+        try:
+            summary = run_optimize(adb, state.session, state.scan, state.apply_summary, state.report, job)
+        except (OptimizeError, AdbError) as exc:
+            raise RuntimeError(str(exc))
+        state.optimize_summary = summary
+        state.report = {**state.report, "optimize": summary}
+        return {"optimize": summary, "state": state.summary()}
+
+    def _animation(self, data: dict | None):
+        """Read (data is None) or set the three animation scales. Quick, so no background job."""
+        state = self.server.state
+        self._require_real_phone(state)
+        if state.jobs.current and state.jobs.current.status == "running":
+            raise ApiError("Another operation is still running. Wait for it to finish.")
+        adb = self._adb()
+        try:
+            if data is None:
+                self._json({"values": read_scales(adb)})
+                return
+            if "scale" not in data:
+                raise ApiError("scale is required.")
+            result = set_scales(adb, state.session, data["scale"])
+        except AnimationError as exc:
+            raise ApiError(str(exc))
+        except AdbError as exc:
+            raise ApiError(str(exc))
+        self._json(result)
 
     def _undo(self):
         state = self.server.state

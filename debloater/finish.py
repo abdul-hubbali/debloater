@@ -5,8 +5,9 @@ from __future__ import annotations
 import time
 from datetime import datetime
 
-from .adb import Adb
+from .adb import Adb, Result
 from .catalog import BRAND_TIPS, GLANCE_PATHS
+from .su import SuAccess
 from .parsers import (
     parse_battery,
     parse_dexopt_status,
@@ -58,7 +59,12 @@ def restart_phone(adb: Adb, session: Session, scan: dict, apply_summary: dict | 
                 listed = _list(adb, "-d", package)
                 if package not in listed:
                     job.log(f"{package} came back on; retrying the disable once", 80)
-                    result = adb.shell("pm", "disable-user", "--user", "0", package, timeout=40)
+                    if entry.get("via") == "su":
+                        su = SuAccess(adb)
+                        ok_su, why = su.available()
+                        result = su.disable(package) if ok_su else Result([], 1, "", why)
+                    else:
+                        result = adb.shell("pm", "disable-user", "--user", "0", package, timeout=40)
                     time.sleep(10)
                     ok = package in _list(adb, "-d", package)
                     retried.append({"pkg": package, "ok": ok, "detail": (result.output or "").strip()})
@@ -173,17 +179,6 @@ def build_report(scan: dict, after: dict, apply_summary: dict | None, session: S
         rows.append({"measure": "RAM used by background-restricted apps (PSS)", "before": round(ram_restricted, 1) if pss_before else None,
                      "after": None, "change": None, "kind": "mb"})
 
-    benchmark_before = session.read_json("benchmark_before.json") or {}
-    benchmark_after = session.read_json("benchmark_after.json") or {}
-    for package, values in benchmark_before.items():
-        if package in benchmark_after:
-            rows.append({
-                "measure": f"App launch time, {package} (median of 5)",
-                "before": values.get("median_s"), "after": benchmark_after[package].get("median_s"),
-                "change": round(benchmark_after[package].get("median_s", 0) - values.get("median_s", 0), 3),
-                "kind": "seconds_decimal",
-            })
-
     # Verification
     warnings: list[str] = []
     if apply_summary:
@@ -213,8 +208,6 @@ def build_report(scan: dict, after: dict, apply_summary: dict | None, session: S
         notes.append("Per-process PSS values were not reported by this phone, so RAM freed by removed apps is not measured.")
     if not diskstats:
         notes.append("This phone's diskstats has no per-app sizes, so the storage estimate is not measured.")
-    if benchmark_before:
-        notes.append("Launch timings are a median of five runs for a sample of apps, not a guarantee for every app.")
 
     brand = scan.get("device", {}).get("skin_key", "generic")
     manual = []
@@ -243,8 +236,6 @@ def build_report(scan: dict, after: dict, apply_summary: dict | None, session: S
         "storage_estimated_packages": storage_known,
         "dexopt_before": before_m.get("dexopt", {}),
         "dexopt_after": after_m.get("dexopt", {}),
-        "benchmark_before": benchmark_before,
-        "benchmark_after": benchmark_after,
         "rollback": {
             "windows": "rollback.bat",
             "linux": "rollback.sh",
@@ -300,11 +291,10 @@ def report_markdown(report: dict, rows: list[dict] | None = None) -> str:
     if counts:
         lines.append(
             "Removed: {removed} · Disabled: {disabled} · Muted: {muted} · Background-restricted: {restricted} · "
-            "Settings: {setting} · Optimized: {optimized} · Failed: {failed}".format(
+            "Settings: {setting} · Failed: {failed}".format(
                 removed=counts.get("removed", 0), disabled=counts.get("disabled", 0),
                 muted=counts.get("muted", 0), restricted=counts.get("restricted", 0),
-                setting=counts.get("setting", 0), optimized=counts.get("optimized", 0),
-                failed=counts.get("failed", 0),
+                setting=counts.get("setting", 0), failed=counts.get("failed", 0),
             )
         )
     if report.get("storage_estimated_mb") is not None:

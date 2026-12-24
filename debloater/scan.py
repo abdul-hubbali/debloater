@@ -189,7 +189,8 @@ def scan_phone(adb: Adb, session: Path, job) -> dict:
 
     job.log("Reading storage and memory", 60)
     settings_before: dict[str, str] = {}
-    for key in ("wifi_scan_always_enabled", "ble_scan_always_enabled"):
+    for key in ("wifi_scan_always_enabled", "ble_scan_always_enabled",
+                "window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         value = _shell_text(adb, "settings", "get", "global", key).strip()
         settings_before[key] = value
     _save(session, "settings_before.txt", json.dumps(settings_before, indent=2))

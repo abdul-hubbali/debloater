@@ -103,13 +103,46 @@ Demo mode never starts ADB and applying changes is disabled. Start without
    If the phone refuses, the tool restricts background activity or leaves the
    app alone, depending on your choice. On Android 7 and older it disables
    instead of removing.
+   **Optional: disable with su (rooted phones).** Some phones, mostly vivo, OPPO and
+   other OEM app stores and Google apps such as YouTube, refuse a normal ADB
+   disable. For preinstalled apps that can be disabled or removed, each row in the
+   review list has an unticked box, **If disabling fails, try with su**. It is
+   per app, off by default, and only active while the app itself is selected.
+   - su is tried only after the normal disable has been refused, and only for the
+     apps you ticked. Without root, or if you deny the root prompt on the phone,
+     the usual fallback (mute a store, restrict background activity) still applies.
+   - su is only ever used to **disable** an app. It is never used to uninstall, hide
+     or change anything else.
+   - Its undo command is saved first and also runs through su, in the app, in
+     `rollback.sh` and in `rollback.bat`.
+   - Headless: `--su-for com.vivo.appstore,com.google.android.youtube`.
 5. **Restart & test** — One restart. The tool waits for the phone to boot, retries
    any disabled app that came back, and gives you a checklist for calls, SMS,
    data, camera, notifications and banking apps.
 6. **Report** — After at least three minutes of uptime, it measures storage,
    RAM, app counts and re-checks the changes. Session files are downloadable.
+7. **Optimize apps (optional, last step)** — Shown at the bottom of the Report
+   page once the report exists. It runs Android's own `bg-dexopt-job` (5–20
+   minutes, the phone may get warm), compares the launch time of a couple of apps
+   before and after, and appends the result to `report.md`. It is not part of the
+   review list, never runs unless you press the button, needs Android 7+, changes
+   nothing that needs undoing and can run once per round. Headless: `--optimize`.
 
 ## What is protected
+
+**Animation speed (optional).** The Report step ends with an *Animation speed* card: a slider
+from 0 (off) to 2×, with Off / 0.5× / 1× shortcuts. Apply sets `window_animation_scale`,
+`transition_animation_scale` and `animator_duration_scale` together. The previous values
+(or "unset") are saved to the undo file first, so *Undo all changes* restores them.
+
+**Look and feel.** The interface uses one stroke weight (a CSS pixel), a neutral ink-on-plate
+palette and monospace captions for numbers and labels, so colour is kept for meaning:
+green safe, amber use, red data. The Connect screen has a layered-phone figure
+(`web/figure.js`) that opens as you move across it and highlights the layer this tool
+reviews; it plays by itself when idle, holds still with *reduce motion*, and works from
+the keyboard (arrow keys). The optional Glass mode is unchanged and still available.
+
+Apart from the optional per-app su fallback above, the tool does not use root.
 
 The tool never offers the home screen, keyboard, dialer, SMS app, browser,
 assistant, accessibility services, WebView, camera, gallery, Play Store, Google
@@ -215,7 +248,10 @@ debloater/        Python backend and workflow
   scan.py         read-only phone scan
   catalog.py      safety rules, grouping, UAD-ng classification
   apply.py        rollback-first changes and refusal ladder
+  su.py           optional su helper: can only disable/re-enable a package
+  animations.py   optional animation speed (window/transition/animator scale)
   finish.py       restart, verification, after measurements, report
+  optimize.py     optional last step: bg-dexopt-job and launch-time comparison
   undo.py         reverse-order restore
   work.py         sessions, jobs, rollback files, CSV log
   demo.py         read-only sample phone

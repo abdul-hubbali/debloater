@@ -89,10 +89,11 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("com.example.shared", offered_packages(self.plan))
         self.assertTrue(any("com.example.shared" in warning or "Shared library" in warning for warning in self.plan["warnings"]))
 
-    def test_settings_and_optimize(self):
-        settings_items = items_by_id(self.plan)
-        self.assertTrue(any(item["kind"] == "setting" for item in settings_items.values()))
-        self.assertTrue(any(item["kind"] == "optimize" for item in settings_items.values()))
+    def test_settings_offered_but_optimize_is_not_a_review_item(self):
+        items = items_by_id(self.plan)
+        self.assertTrue(any(item["kind"] == "setting" for item in items.values()))
+        self.assertFalse(any(item["kind"] == "optimize" for item in items.values()))
+        self.assertNotIn("optimize", [section["key"] for section in self.plan["sections"]])
 
     def test_manual_tips_exist(self):
         manual = [item for item in items_by_id(self.plan).values() if item["kind"] == "manual"]

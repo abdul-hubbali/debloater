@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import sys
 from pathlib import Path
 
@@ -102,9 +103,34 @@ def appops_value(package: str, operation: str) -> str:
     return STATE.setdefault("appops", {}).get(f"{package}|{operation}", "allow")
 
 
-def handle_shell(rest: list[str]) -> None:
+def handle_su(command: str) -> None:
+    """Model `su -c '<cmd>'` / `su 0 <cmd>`. State keys: root (bool), su_style ('dash_c' or 'uid')."""
+    STATE.setdefault("su_calls", []).append(command)
+    save()
+    if not STATE.get("root"):
+        print("/system/bin/sh: su: inaccessible or not found")
+        raise SystemExit(127)
+    parts = shlex.split(command)
+    style = STATE.get("su_style", "dash_c")
+    if len(parts) >= 3 and parts[1] == "-c" and style == "dash_c":
+        inner = shlex.split(parts[2])
+    elif len(parts) >= 3 and parts[1] == "0" and style == "uid":
+        inner = parts[2:]
+    else:
+        print("su: invalid uid/gid '-c'")
+        raise SystemExit(1)
+    if inner == ["id"]:
+        print("uid=0(root) gid=0(root) groups=0(root) context=u:r:su:s0")
+        return
+    handle_shell(inner, as_root=True)
+
+
+def handle_shell(rest: list[str], as_root: bool = False) -> None:
     if not rest:
         print("")
+        return
+    if len(rest) == 1 and rest[0].startswith("su "):
+        handle_su(rest[0])
         return
     command = rest[0]
     if command == "getprop":
@@ -134,6 +160,13 @@ def handle_shell(rest: list[str]) -> None:
         installed = STATE.setdefault("installed", [])
         disabled = STATE.setdefault("disabled", [])
         hidden = STATE.setdefault("hidden", [])
+        if not as_root and action in {"disable-user", "enable"} and package in STATE.get("refuse_disable", []):
+            print(f"Exception occurred while executing '{action}':")
+            print(f"java.lang.SecurityException: Shell cannot change component state for {package}")
+            raise SystemExit(1)
+        if not as_root and action == "uninstall" and package in STATE.get("refuse_uninstall", []):
+            print("Failure [DELETE_FAILED_DEVICE_POLICY_MANAGER]")
+            raise SystemExit(1)
         if action == "uninstall":
             if package in installed:
                 installed.remove(package)
@@ -180,6 +213,11 @@ def handle_shell(rest: list[str]) -> None:
         return
     if command == "settings" and len(rest) > 2 and rest[1] == "get":
         settings_get(rest[2], rest[3] if len(rest) > 3 else "")
+        return
+    if command == "settings" and len(rest) > 3 and rest[1] == "delete":
+        STATE.setdefault("settings", {}).pop(rest[3], None)
+        save()
+        print("Deleted 1 rows")
         return
     if command == "settings" and len(rest) > 4 and rest[1] == "put":
         STATE.setdefault("settings", {})[rest[3]] = rest[4]
@@ -294,6 +332,8 @@ def handle_shell(rest: list[str]) -> None:
                 print("")
             return
         if action == "bg-dexopt-job":
+            STATE["dexopt_runs"] = STATE.get("dexopt_runs", 0) + 1
+            save()
             print("Success")
             return
         if action == "install-existing":
