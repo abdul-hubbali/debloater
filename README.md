@@ -137,10 +137,8 @@ from 0 (off) to 2×, with Off / 0.5× / 1× shortcuts. Apply sets `window_animat
 
 **Look and feel.** The interface uses one stroke weight (a CSS pixel), a neutral ink-on-plate
 palette and monospace captions for numbers and labels, so colour is kept for meaning:
-green safe, amber use, red data. The Connect screen has a layered-phone figure
-(`web/figure.js`) that opens as you move across it and highlights the layer this tool
-reviews; it plays by itself when idle, holds still with *reduce motion*, and works from
-the keyboard (arrow keys). On first launch the theme follows your system's light or
+green safe, amber use, red data. The Connect screen shows a line drawing of a cluttered phone beside a
+tidy one; it holds still with *reduce motion*. On first launch the theme follows your system's light or
 dark setting; the top-bar button lets you switch and remembers your choice.
 
 Apart from the optional per-app su fallback above, the tool does not use root.
@@ -186,7 +184,7 @@ Sessions, settings and the UAD-ng cache stay on your computer:
 
 Set `DEBLOATER_HOME` to use a different folder. Nothing is uploaded. The only
 network request is the public UAD-ng list from GitHub, with a built-in fallback
-when it is unavailable.
+when it is unavailable. Pressing **Updates** also checks GitHub Releases for a newer version. **Install ADB for me** downloads platform-tools from Google, only after you tick the consent box.
 
 ## Troubleshooting
 

@@ -419,6 +419,7 @@
     } else if (adbFound) {
       adbStatus.classList.remove("hidden", "bad", "warn");
       adbStatus.classList.add("good");
+      $("adbMissing").open = false;
       adbStatus.textContent = `${adbVersion || "adb detected"} · ${state.adb_path}`;
     } else {
       adbStatus.classList.add("hidden");
@@ -1152,6 +1153,17 @@
   // Dialogs
   // -------------------------------------------------------------------------
 
+  // A message with only an OK button, so the result is seen wherever the page is scrolled.
+  async function notice(title, text) {
+    $("confirmCancel").classList.add("hidden");
+    const ok = $("confirmOk");
+    const style = ok.className;
+    ok.className = "btn primary"; // a success message should not look like a warning
+    await confirmDialog(title, text, "OK");
+    ok.className = style;
+    $("confirmCancel").classList.remove("hidden");
+  }
+
   function confirmDialog(title, text, okLabel) {
     return new Promise((resolve) => {
       const overlay = $("confirmOverlay");
@@ -1214,6 +1226,41 @@
     $("detectBtn").addEventListener("click", detectAdb);
     $("pathToggle").addEventListener("click", () => $("pathBox").classList.toggle("hidden"));
     $("savePathBtn").addEventListener("click", saveAdbPath);
+    $("adbConsent").addEventListener("change", (event) => {
+      $("installAdbBtn").disabled = !event.target.checked;
+    });
+    $("installAdbBtn").addEventListener("click", async () => {
+      const button = $("installAdbBtn");
+      button.disabled = true;
+      button.textContent = "Working…";
+      try {
+        let data = await post("/api/install-adb", { consent: true });
+        if (data.installed) {
+          const yes = await confirmDialog(
+            "ADB is already installed",
+            `Found at ${data.path}. Do you want to update it or reconfigure? This downloads the latest copy into Debloater’s own folder and uses that one.`,
+            "Yes, update"
+          );
+          if (!yes) {
+            button.textContent = "Install ADB for me";
+            button.disabled = false;
+            return;
+          }
+          button.textContent = "Downloading…";
+          data = await post("/api/install-adb", { consent: true, replace: true });
+        }
+        adbVersion = data.version || "";
+        await refreshState();
+        await notice(
+          "ADB is set up",
+          `${data.version || "ADB"} installed at ${(data.state && data.state.adb_path) || "Debloater’s folder"}. Next, plug in your phone and press Detect ADB.`
+        );
+      } catch (error) {
+        await notice("ADB was not installed", error.message || String(error));
+      }
+      button.textContent = "Install ADB for me";
+      button.disabled = !$("adbConsent").checked;
+    });
     $("connectBtn").addEventListener("click", connectPhone);
     $("scanBtn").addEventListener("click", scanPhone);
     $("reviewEmptyConnect").addEventListener("click", () => goStep("connect"));
@@ -1413,4 +1460,22 @@
   } else {
     boot();
   }
+
+  $("updateBtn").addEventListener("click", async () => {
+    const message = $("updateMessage");
+    const link = $("updateLink");
+    message.textContent = "Checking…";
+    link.classList.add("hidden");
+    $("updateDialog").showModal();
+    try {
+      const result = await api("/api/update");
+      message.textContent = result.message;
+      if (result.update) {
+        link.href = result.url;
+        link.classList.remove("hidden");
+      }
+    } catch (error) {
+      message.textContent = "Could not check for updates.";
+    }
+  });
 })();

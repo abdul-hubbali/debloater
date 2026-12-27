@@ -48,8 +48,7 @@ class StaticAndCspTests(unittest.TestCase):
     def test_every_static_file_the_page_loads_is_served(self):
         _status, _type, html = self.get("/")
         sources = re.findall(r'(?:src|href)="(/static/[^"]+)"', html)
-        self.assertIn("/static/figure.js", sources)
-        self.assertGreaterEqual(len(sources), 4)
+        self.assertGreaterEqual(len(sources), 3)
         for source in sources:
             status, content_type, body = self.get(source)
             self.assertEqual(status, 200, source)
@@ -62,14 +61,9 @@ class StaticAndCspTests(unittest.TestCase):
         for match in re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.S):
             self.assertIn("src=", match.group(1), "inline script would be blocked")
             self.assertFalse(match.group(2).strip())
-        js = (WEB / "figure.js").read_text(encoding="utf-8")
-        self.assertNotIn(".style.", js)
-        self.assertNotIn('setAttribute("style"', js)
-
-    def test_figure_host_and_caption_exist_in_the_page(self):
+    def test_illustration_is_in_the_page(self):
         html = (WEB / "index.html").read_text(encoding="utf-8")
-        self.assertIn('data-figure="layers"', html)
-        self.assertIn("data-figure-caption", html)
+        self.assertIn('class="before-after"', html)
         self.assertIn('role="img"', html)
 
     def test_stylesheet_has_focus_ring_and_reduced_motion(self):
@@ -79,11 +73,12 @@ class StaticAndCspTests(unittest.TestCase):
         for token in ("--fg-hi", "--fg-edge", "--fg-mid", "--fg-lo", "--fg-plate"):
             self.assertIn(token, css)
 
-    def test_liquid_glass_is_removed(self):
-        for name in ("index.html", "style.css", "theme.js", "app.js"):
-            text = (WEB / name).read_text(encoding="utf-8").lower()
-            self.assertNotIn("glass", text, name)
-            self.assertNotIn("backdrop-filter", text, name)
+    def test_glass_effects_stay_in_the_glass_style(self):
+        css = (WEB / "style.css").read_text(encoding="utf-8")
+        rules = [r for r in css.split("}") if "backdrop-filter" in r]
+        self.assertTrue(rules)
+        for rule in rules:
+            self.assertIn('data-skin="glass"', rule)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")
@@ -166,41 +161,6 @@ class ThemeTests(unittest.TestCase):
         self.assertEqual(result["storedAfterClick"], "dark")
         self.assertEqual(result["savedStoredAfterClick"], "light")
         self.assertEqual(result["labelAfterClick"], "Switch to light mode")
-
-
-@unittest.skipUnless(shutil.which("node"), "node is not installed")
-class FigureGeometryTests(unittest.TestCase):
-    def run_node(self, expression: str):
-        script = f'const f = require({json.dumps(str(WEB / "figure.js"))}); console.log(JSON.stringify({expression}));'
-        out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=20, check=True)
-        return json.loads(out.stdout)
-
-    def test_frame_has_four_layers_and_reviewed_layer_carries_the_marks(self):
-        result = self.run_node("f.frame({gap: 20, lift: 40, sel: 1})")
-        layers = result["layers"]
-        self.assertEqual(len(layers), 4)
-        self.assertEqual([bool(layer["strike"]) for layer in layers], [False, True, False, False])
-        self.assertEqual([layer["plateRole"] for layer in layers], ["edge", "hi", "edge", "edge"])
-        for layer in layers:
-            self.assertTrue(layer["plate"].startswith("M") and layer["plate"].endswith("Z"))
-        blob = json.dumps(result)
-        self.assertNotIn("NaN", blob)
-        self.assertNotIn("undefined", blob)
-
-    def test_every_pose_stays_inside_the_viewbox(self):
-        poses = [(g, l, s) for g in (8, 20, 32) for l in (34, 56) for s in range(4)]
-        result = self.run_node("{poses: %s.map(p => f.frame({gap: p[0], lift: p[1], sel: p[2]})), view: f.VIEW}" % json.dumps(poses))
-        view = result["view"]
-        for frame in result["poses"]:
-            paths = [frame["connectors"]] + [layer["plate"] for layer in frame["layers"]]
-            for path in paths:
-                for x, y in re.findall(r"(-?\d+\.?\d*),(-?\d+\.?\d*)", path):
-                    self.assertTrue(0 <= float(x) <= view["w"], path)
-                    self.assertTrue(0 <= float(y) <= view["h"], path)
-
-    def test_captions_name_the_layer(self):
-        self.assertEqual(self.run_node("f.caption(1)"), "preinstalled apps \u00b7 reviewed by you")
-        self.assertEqual(self.run_node("f.caption(3)"), "screen")
 
 
 if __name__ == "__main__":
