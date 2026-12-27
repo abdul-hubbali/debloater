@@ -596,3 +596,4 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 #aboutDialog a.btn.primary { color: var(--on-accent); }
 @media (max-width: 920px) { .topbar { flex-wrap: wrap; } }
 #aboutDialog a.btn { display: inline-flex; align-items: center; }
+#usbHelp { margin-top: 16px; } #usbHelp a.btn { display: inline-flex; align-items: center; text-decoration: none; }
