@@ -378,7 +378,7 @@ def main() -> int:
         return 0
     command = args[0]
     if command == "version":
-        print("Android Debug Bridge version 1.0.41")
+        print("Android Debug Bridge version 1.0.51")
         return 0
     if command == "devices":
         print("List of devices attached")
