@@ -1466,6 +1466,8 @@
     const link = $("updateLink");
     message.textContent = "Checking…";
     link.classList.add("hidden");
+    $("updateApply").classList.add("hidden");
+    $("updateQuit").classList.add("hidden");
     $("updateDialog").showModal();
     try {
       const result = await api("/api/update");
@@ -1473,10 +1475,37 @@
       if (result.update) {
         link.href = result.url;
         link.classList.remove("hidden");
+        if (result.manual) message.textContent += ` ${result.manual}`;
+        else {
+          $("updateApply").classList.remove("hidden");
+          $("updateApply").disabled = false;
+        }
       }
     } catch (error) {
       message.textContent = "Could not check for updates.";
     }
+  });
+  $("updateApply").addEventListener("click", async () => {
+    const message = $("updateMessage");
+    $("updateApply").disabled = true;
+    message.textContent = "Downloading and installing. Keep this window open…";
+    try {
+      const data = await post("/api/apply-update", {});
+      message.textContent = `Version ${data.version} is installed. Quit Debloater, then start it again to finish.`;
+      $("updateApply").classList.add("hidden");
+      $("updateLink").classList.add("hidden");
+      $("updateQuit").classList.remove("hidden");
+    } catch (error) {
+      message.textContent = error.message || String(error);
+      $("updateApply").disabled = false;
+    }
+  });
+  $("updateQuit").addEventListener("click", async () => {
+    try {
+      await post("/api/quit", {});
+    } catch (error) { /* the server may close before replying */ }
+    $("updateQuit").classList.add("hidden");
+    $("updateMessage").textContent = "Debloater has stopped. Close this tab and start Debloater again.";
   });
   $("aboutBtn").addEventListener("click", () => $("aboutDialog").showModal());
 })();

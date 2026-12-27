@@ -23,7 +23,7 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.5</span>
+      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.6</span>
       <span class="session-badge" id="sessionBadge" title="Session files are saved on this computer">local session</span>
       <button class="btn ghost small" id="skinBtn" type="button">Style</button>
       <button class="btn ghost small" id="updateBtn" type="button">Updates</button>
@@ -442,6 +442,8 @@
 <dialog class="gate" id="updateDialog" aria-labelledby="updateTitle">
   <h2 id="updateTitle">Updates</h2>
   <p id="updateMessage" aria-live="polite"></p>
+  <p><button class="btn primary hidden" id="updateApply" type="button">Download and install</button>
+     <button class="btn primary hidden" id="updateQuit" type="button">Quit now</button></p>
   <p><a id="updateLink" class="hidden" target="_blank" rel="noopener noreferrer">Open the download page</a></p>
   <form method="dialog"><button class="btn">Close</button></form>
 </dialog>

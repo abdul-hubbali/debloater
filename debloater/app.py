@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import APP_NAME, __version__
-from .update import check_update
+from .update import apply_update, check_update, manual_reason
 from .platform_tools import install as install_platform_tools, installed_path
 from .adb import Adb, AdbError, adb_install_hint
 from .animations import AnimationError, read_scales, set_scales
@@ -210,7 +210,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._token_ok():
                 self._error("Unauthorized.", 401)
                 return
-            self._json(check_update())
+            self._json(dict(check_update(), manual=manual_reason()))
             return
         if path == "/api/health":
             self._json({"ok": True, "app": APP_NAME, "version": __version__})
@@ -303,6 +303,15 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/animation":
             self._animation(data)
+            return
+        if path == "/api/apply-update":
+            job = self.server.state.jobs.current
+            if job and job.status == "running":
+                raise ApiError("Wait for the current operation to finish, then update.")
+            try:
+                self._json({"version": apply_update()})
+            except (OSError, ValueError, SyntaxError, zipfile.BadZipFile) as exc:
+                raise ApiError(f"The update was not installed. {exc}")
             return
         if path == "/api/quit":
             self._json({"ok": True})
