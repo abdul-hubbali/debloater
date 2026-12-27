@@ -460,3 +460,139 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 .fg-lo { stroke: var(--fg-lo); }
 .fg-dash { stroke-dasharray: 2 4; }
 @media (max-width: 620px) { .figure-bar span:last-child { display: none; } }
+
+/* ---- Selectable styles. "default" is everything above, unchanged. ---- */
+:root:root[data-skin="oneui"] { --bg: #f2f2f4; --accent: #0b66d8; --accent-dark: #0b66d8; --accent-soft: color-mix(in srgb, #0b66d8 12%, transparent); --on-accent: #fff; --radius: 26px; --radius-sm: 16px; }
+:root:root[data-skin="oneui"][data-theme="dark"] { --bg: #000; --surface: #1b1b1d; --surface-soft: #1b1b1d; --field: #1b1b1d; --accent: #6aa8ff; --accent-dark: #6aa8ff; --on-accent: #06101f; }
+:root:root[data-skin="oneui"] body { font-family: "SamsungOne", system-ui, sans-serif; }
+:root:root[data-skin="miui"] { --bg: #f7f7f7; --accent: #1765e8; --accent-dark: #1765e8; --accent-soft: color-mix(in srgb, #1765e8 12%, transparent); --on-accent: #fff; --radius: 18px; --radius-sm: 14px; }
+:root:root[data-skin="miui"][data-theme="dark"] { --bg: #0d0d0d; --surface: #1c1c1e; --surface-soft: #1c1c1e; --field: #1c1c1e; --accent: #70a5ff; --accent-dark: #70a5ff; --on-accent: #06101f; }
+:root:root[data-skin="miui"] body { font-family: "MiSans", "Lexend", system-ui, sans-serif; }
+:root:root[data-skin="apple"] { --bg: #f2f2f7; --accent: #0068d9; --accent-dark: #0068d9; --accent-soft: color-mix(in srgb, #0068d9 12%, transparent); --on-accent: #fff; --radius: 12px; --radius-sm: 8px; }
+:root:root[data-skin="apple"][data-theme="dark"] { --bg: #000; --surface: #1c1c1e; --surface-soft: #1c1c1e; --field: #1c1c1e; --accent: #4ca3ff; --accent-dark: #4ca3ff; --on-accent: #06101f; }
+:root:root[data-skin="apple"] body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
+:root:root[data-skin="material"] { --bg: #f5fbf4; --accent: #2e6a4a; --accent-dark: #2e6a4a; --accent-soft: color-mix(in srgb, #2e6a4a 12%, transparent); --on-accent: #fff; --radius: 24px; --radius-sm: 16px; }
+:root:root[data-skin="material"][data-theme="dark"] { --bg: #0f1511; --surface: #1b211d; --surface-soft: #1b211d; --field: #1b211d; --accent: #8fd6ad; --accent-dark: #8fd6ad; --on-accent: #06101f; }
+:root:root[data-skin="material"] body { font-family: "Roboto Flex", Roboto, system-ui, sans-serif; }
+:root[data-skin]:not([data-skin="default"]) .topbar, :root[data-skin]:not([data-skin="default"]) .stepper { background: var(--bg); border-bottom: 0; }
+:root[data-skin]:not([data-skin="default"]) .step.active, :root[data-skin]:not([data-skin="default"]) .step.active .num { color: var(--accent); }
+:root[data-skin]:not([data-skin="default"]) .card, :root[data-skin]:not([data-skin="default"]) .group { border-radius: var(--radius); }
+:root[data-skin]:not([data-skin="default"]) .group { overflow: hidden; }
+:root[data-skin]:not([data-skin="default"]) .group-head, :root[data-skin]:not([data-skin="default"]) .item { padding-left: 24px; padding-right: 24px; }
+:root[data-skin]:not([data-skin="default"]) .btn, :root[data-skin]:not([data-skin="default"]) .segmented, :root[data-skin]:not([data-skin="default"]) .segmented button, :root[data-skin]:not([data-skin="default"]) input[type=search], :root[data-skin]:not([data-skin="default"]) input[type=text], :root[data-skin]:not([data-skin="default"]) select { border-radius: var(--radius-sm); }
+:root[data-skin]:not([data-skin="default"]) .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+:root[data-skin]:not([data-skin="default"]) .item input[type=checkbox][data-select] { appearance: none; width: 40px; height: 22px; border: 0; border-radius: 11px; cursor: pointer; background: radial-gradient(circle 8px at 11px 50%, #fff 98%, transparent) #8e9096; }
+:root[data-skin]:not([data-skin="default"]) .item input[type=checkbox][data-select]:checked { background: radial-gradient(circle 8px at 29px 50%, #fff 98%, transparent) var(--accent); }
+:root:root[data-skin="apple"] .item input[data-select]:checked { background-color: #34c759; }
+:root[data-skin]:not([data-skin="default"]) .item input[data-select]:disabled { opacity: .45; }
+:root[data-skin]:not([data-skin="default"]) .item:has(> input[data-select]) { grid-template-columns: 40px minmax(0, 1fr) auto; }
+:root[data-skin]:not([data-skin="default"]) .device-summary .eyebrow { display: none; }
+@media (min-width: 921px) {
+  :root[data-skin]:not([data-skin="default"]) .app-shell { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; }
+  :root[data-skin]:not([data-skin="default"]) .app-shell > * { grid-column: 2; min-width: 0; }
+  :root[data-skin]:not([data-skin="default"]) .app-shell > .topbar { grid-column: 1 / -1; grid-row: 1; }
+  :root[data-skin]:not([data-skin="default"]) .app-shell > .stepper { grid-column: 1; grid-row: 2 / span 3; flex-direction: column; justify-content: flex-start; align-self: start; height: auto; gap: 4px; padding: 26px 12px; }
+  :root[data-skin]:not([data-skin="default"]) .step { flex: none; min-height: 44px; justify-content: flex-start; padding: 0 18px; border-radius: var(--radius-sm); }
+  :root[data-skin]:not([data-skin="default"]) .step.active { background: var(--surface); }
+  :root[data-skin]:not([data-skin="default"]) .step.active::after { display: none; }
+  :root[data-skin]:not([data-skin="default"]) main { width: min(1040px, calc(100% - 40px)); justify-self: center; }
+}
+.gate { width: min(560px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; margin: auto; padding: 24px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); }
+.gate::backdrop { background: rgba(9, 9, 11, .6); }
+.gate fieldset { border: 0; padding: 0; margin: 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.gate fieldset label { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border: 1px solid var(--rule); border-radius: var(--radius-sm); cursor: pointer; }
+.gate fieldset label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.gate .ack { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.gate .btn { margin-top: 12px; }
+
+/* "Adventure": an original retro handheld-game look. */
+:root:root[data-skin="adventure"] { --bg: #dcefd9; --surface: #fffdf2; --surface-soft: #f4f0dc; --field: #fffdf2; --rule: #2f3b4c; --accent: #2d5da8; --accent-dark: #234a87; --accent-soft: #dbe8fb; --on-accent: #fff; --radius: 10px; --radius-sm: 6px; }
+:root:root[data-skin="adventure"][data-theme="dark"] { --bg: #101a24; --surface: #1b2836; --surface-soft: #223244; --field: #1b2836; --rule: #8fa7bd; --accent: #8fc0ff; --accent-dark: #b0d2ff; --accent-soft: #24405f; --on-accent: #07111c; }
+:root:root[data-skin="adventure"] body { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+:root:root[data-skin="adventure"] :is(.card, .group, .gate) { border: 3px solid var(--rule); box-shadow: 4px 4px 0 var(--rule); }
+:root:root[data-skin="adventure"] .btn { border: 2px solid var(--rule); }
+
+/* Adventure details, matching its mockup */
+:root:root[data-skin="adventure"] .step.active::before { content: "▶ "; }
+:root:root[data-skin="adventure"] .item + .item { border-top: 2px dotted var(--rule); }
+:root:root[data-skin="adventure"] .item input[type=checkbox][data-select] { width: 40px; height: 24px; border: 2px solid var(--rule); border-radius: 6px; background: linear-gradient(var(--rule), var(--rule)) 3px 50% / 14px 14px no-repeat; }
+:root:root[data-skin="adventure"] .item input[type=checkbox][data-select]:checked { background: linear-gradient(var(--on-accent), var(--on-accent)) calc(100% - 3px) 50% / 14px 14px no-repeat var(--accent); }
+
+/* "Quest": an original parchment-and-forest look. */
+:root:root[data-skin="quest"] { --bg: #e9dfc0; --surface: #f8f1da; --surface-soft: #efe6c8; --field: #f8f1da; --rule: #8a6d1d; --accent: #2f5d3a; --accent-dark: #24482d; --accent-soft: #dfe6c8; --on-accent: #f8f1da; --radius: 14px; --radius-sm: 8px; }
+:root:root[data-skin="quest"][data-theme="dark"] { --bg: #101a14; --surface: #1a2a20; --surface-soft: #22362a; --field: #1a2a20; --rule: #b99a45; --accent: #8fcf9a; --accent-dark: #addfb5; --accent-soft: #2a4634; --on-accent: #0d1a12; }
+:root:root[data-skin="quest"] body { font-family: Georgia, "Times New Roman", serif; }
+:root:root[data-skin="quest"] :is(.card, .group, .gate) { border: 4px double var(--rule); }
+:root:root[data-skin="quest"] .btn { border: 2px solid var(--rule); }
+:root:root[data-skin="quest"] .step.active::before { content: "◆ "; }
+
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.tools p { width: 100%; margin: 0; }
+.tools a { text-decoration: none; display: inline-flex; align-items: center; }
+
+/* ---- Audit pass: less chrome, plain sections, compact rows ---- */
+.eyebrow, .field-label, .hero .label, .card .pill { text-transform: none; letter-spacing: 0; font-family: inherit; }
+#panel-connect .card, .device-summary, .review-toolbar.card { background: transparent; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
+#panel-connect .card { padding-left: 0; padding-right: 0; }
+.device-summary { flex-direction: row; justify-content: space-between; align-items: baseline; text-align: left; border: 0; padding: 0; margin-bottom: 8px; }
+.device-summary h1 { font-size: 24px; }
+.device-summary .stats, .device-summary .stat, .device-summary .eyebrow { display: none; }
+.device-summary .device-chips span { border: 0; background: none; padding: 0; font-family: inherit; }
+#panel-review .warning { background: none; border: 0; padding-top: 0; padding-bottom: 0; color: var(--muted); }
+.item:not(.open) .item-summary, .item:not(.open) .su-opt, .item:not(.open) .item-meta code, .item:not(.open) .item-meta .flag:not(.data):not(.warn) { display: none; }
+.item { padding-top: 8px; padding-bottom: 8px; }
+.item .item-meta:empty { display: none; }
+.item .details-btn { margin-top: 2px; }
+.item-right .pill { border: 0; background: none; }
+.group-head { padding-top: 10px; padding-bottom: 10px; }
+#panel-review .review-toolbar.card { border: 0; padding: 0; }
+
+/* Before-and-after illustration */
+.before-after { display: block; width: 100%; height: auto; }
+.before-after rect { fill: var(--fg-plate); stroke: var(--fg-mid); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.before-after path { fill: none; stroke: var(--fg-mid); vector-effect: non-scaling-stroke; }
+.before-after .lift { animation: lift 6s ease-in-out infinite; }
+.before-after .lift:nth-of-type(3n) { animation-delay: -1.3s; }
+.before-after .lift:nth-of-type(3n+1) { animation-delay: -3.7s; }
+.before-after .lift:nth-of-type(5n) { animation-delay: -4.9s; }
+@keyframes lift { 0% { transform: translateY(0); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-90px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .before-after .lift { animation: none; } }
+.figure-stage:has(> .before-after) { display: flex; align-items: center; }
+
+/* "Glass": frosted, translucent surfaces over soft colour. Plain CSS. */
+:root:root[data-skin="glass"] { --bg: #dfe6fb; --surface: rgba(255,255,255,.55); --surface-soft: rgba(255,255,255,.4); --field: rgba(255,255,255,.7); --rule: rgba(255,255,255,.75); --accent: #1f5fd0; --accent-dark: #174ba8; --accent-soft: rgba(31,95,208,.14); --on-accent: #fff; --radius: 24px; --radius-sm: 16px; }
+:root:root[data-skin="glass"][data-theme="dark"] { --bg: #0d1024; --surface: rgba(40,44,70,.55); --surface-soft: rgba(40,44,70,.4); --field: rgba(40,44,70,.7); --rule: rgba(255,255,255,.18); --accent: #8cb6ff; --accent-dark: #b0ccff; --accent-soft: rgba(140,182,255,.2); --on-accent: #07102a; }
+:root:root[data-skin="glass"] body { background: radial-gradient(circle at 12% 18%, rgba(255,130,190,.45), transparent 42%), radial-gradient(circle at 88% 12%, rgba(80,190,255,.5), transparent 45%), radial-gradient(circle at 60% 92%, rgba(150,120,255,.45), transparent 48%), var(--bg); background-attachment: fixed; }
+:root:root[data-skin="glass"] :is(.topbar, .stepper) { background: transparent; }
+:root:root[data-skin="glass"] :is(#panel-connect .card, .group, .gate, .figure-frame, .actionbar, .action-bar, .step.active) {
+  background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+  box-shadow: inset 0 1px 0 var(--rule), 0 10px 30px rgba(20,30,80,.14); }
+:root:root[data-skin="glass"] #panel-connect .card { padding-left: 24px; padding-right: 24px; }
+:root:root[data-skin="glass"] .figure-stage { background-color: transparent; }
+:root:root[data-skin="glass"] .btn { box-shadow: inset 0 1px 0 var(--rule); }
+@media (prefers-reduced-transparency: reduce) {
+  :root:root[data-skin="glass"] { --surface: #fff; --surface-soft: #f4f6fd; --field: #fff; --rule: #c9d2ee; }
+  :root:root[data-skin="glass"][data-theme="dark"] { --surface: #232743; --surface-soft: #1b1f36; --field: #232743; --rule: #454b70; }
+}
+
+/* Cards in a row start level, so their divider lines match */
+.grid > .card { margin-top: 0; }
+/* Only controls are pill-shaped. Boxes such as the progress log keep modest corners. */
+:root:root:is([data-skin="oneui"], [data-skin="material"], [data-skin="glass"]) :is(.btn, .segmented, .segmented button, .step) { border-radius: 999px; }
+.log { border-radius: 12px; }
+
+/* Breathing room around messages that sit directly in a card */
+.card > .status-box { margin-top: 14px; }
+.card > .status-box + .fine-print { margin-top: 14px; }
+
+#adbMissing > .help-details { margin-top: 16px; }
+:root:root[data-skin="glass"] .btn.ghost { box-shadow: none; }
+
+.about-btn { display: inline-flex; align-items: center; gap: 6px; }
+.gh-mark { width: 16px; height: 16px; fill: currentColor; }
+#aboutDialog a { overflow-wrap: anywhere; }
+#aboutDialog a.btn { text-decoration: none; }
+#aboutDialog a.btn.primary { color: var(--on-accent); }
+@media (max-width: 920px) { .topbar { flex-wrap: wrap; } }
+#aboutDialog a.btn { display: inline-flex; align-items: center; }

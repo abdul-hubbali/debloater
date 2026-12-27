@@ -26,6 +26,7 @@
   apply(stored() || system());
 
   document.addEventListener("DOMContentLoaded", function () {
+    if (window.initStyleGate) window.initStyleGate();
     apply(root.getAttribute("data-theme") || system());
     var btn = document.getElementById("themeBtn");
     if (!btn) return;
@@ -40,4 +41,59 @@
   if (media && media.addEventListener) {
     media.addEventListener("change", function () { if (!stored()) apply(system()); });
   }
+})();
+
+/* Style choice and the start-up safety acknowledgement. */
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  var KEY = "debloater-skin";
+  var SKINS = ["default", "oneui", "miui", "apple", "material", "adventure", "quest", "glass"];
+  var skin = "default";
+  try { var saved = localStorage.getItem(KEY); if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
+  // A cookie is shared by every port on 127.0.0.1, so it survives a launch on another port.
+  var done = /(?:^|; )debloater-setup=(\w+)/.exec(String(document.cookie || ""));
+  if (done && SKINS.indexOf(done[1]) >= 0) skin = done[1];
+  root.setAttribute("data-skin", skin);
+
+  function remember(value) {
+    document.cookie = "debloater-setup=" + value + "; max-age=31536000; path=/; SameSite=Strict";
+  }
+
+  window.initStyleGate = function () {
+    var gate = document.getElementById("gate");
+    if (!gate || !gate.showModal) return;
+    var safety = document.getElementById("gateSafety");
+    var ok = document.getElementById("gateOk");
+    var ua = navigator.userAgent;
+    var os = /Windows/.test(ua) ? "windows" : /Mac OS X/.test(ua) ? "darwin" : /Linux/.test(ua) ? "linux" : "";
+    var mine = os && document.querySelector('[data-os="' + os + '"]');
+    if (mine) mine.classList.add("primary"); // highlight this computer's download
+    var acks = gate.querySelectorAll("[data-ack]");
+    var accepted = !!done; // the start-up screen is for the first launch only
+
+    function ready() { return accepted || Array.prototype.every.call(acks, function (a) { return a.checked; }); }
+    function open() {
+      safety.classList.toggle("hidden", accepted);
+      ok.textContent = accepted ? "Done" : "Continue";
+      ok.disabled = !ready();
+      var current = gate.querySelector('input[value="' + root.getAttribute("data-skin") + '"]');
+      if (current) current.checked = true;
+      gate.showModal();
+    }
+    gate.addEventListener("change", function (e) {
+      if (e.target.name === "skin") {
+        root.setAttribute("data-skin", e.target.value);
+        try { localStorage.setItem(KEY, e.target.value); } catch (err) { /* private mode */ }
+        if (accepted) remember(e.target.value);
+      }
+      ok.disabled = !ready();
+    });
+    // Escape must not skip the safety checks.
+    gate.addEventListener("cancel", function (e) { if (!accepted) e.preventDefault(); });
+    gate.addEventListener("close", function () { if (!accepted) open(); });
+    ok.addEventListener("click", function () { if (ready()) { accepted = true; remember(root.getAttribute("data-skin")); gate.close(); } });
+    document.getElementById("skinBtn").addEventListener("click", open);
+    if (!accepted) open();
+  };
 })();

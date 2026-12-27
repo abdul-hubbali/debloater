@@ -6,6 +6,7 @@ import json
 import mimetypes
 import re
 import secrets
+import zipfile
 import threading
 import webbrowser
 from http import HTTPStatus
@@ -14,6 +15,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import APP_NAME, __version__
+from .update import check_update
+from .platform_tools import install as install_platform_tools, installed_path
 from .adb import Adb, AdbError, adb_install_hint
 from .animations import AnimationError, read_scales, set_scales
 from .apply import ApplyError, apply_selection
@@ -203,6 +206,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError("Job not found.", 404)
             self._json(job.as_dict())
             return
+        if path == "/api/update":
+            if not self._token_ok():
+                self._error("Unauthorized.", 401)
+                return
+            self._json(check_update())
+            return
         if path == "/api/health":
             self._json({"ok": True, "app": APP_NAME, "version": __version__})
             return
@@ -251,6 +260,9 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/detect":
             self._detect(data)
+            return
+        if path == "/api/install-adb":
+            self._install_adb(data)
             return
         if path == "/api/adb-path":
             self._set_adb(data)
@@ -325,6 +337,24 @@ class Handler(BaseHTTPRequestHandler):
             state.serial = None
         state.phase = "connected" if state.serial else "idle"
         self._json({"ok": True, "version": version, "state": state.summary()})
+
+    def _install_adb(self, data: dict):
+        self._require_real_phone(self.server.state)
+        if data.get("consent") is not True:
+            raise ApiError("Tick the consent box before installing.")
+        replace = data.get("replace") is True
+        current = self.server.state.adb_path or installed_path()
+        if not current:
+            found = Adb.discover()
+            current = found.executable if found else None
+        if current and not replace:
+            self._json({"installed": True, "path": str(current)})
+            return
+        try:
+            path = install_platform_tools(replace=replace, running=current)
+        except (OSError, ValueError, zipfile.BadZipFile) as exc:
+            raise ApiError(f"Could not install platform-tools: {exc}")
+        self._set_adb({"path": str(path)})
 
     def _set_adb(self, data: dict):
         state = self.server.state
