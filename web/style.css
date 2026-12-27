@@ -588,3 +588,11 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 
 #adbMissing > .help-details { margin-top: 16px; }
 :root:root[data-skin="glass"] .btn.ghost { box-shadow: none; }
+
+.about-btn { display: inline-flex; align-items: center; gap: 6px; }
+.gh-mark { width: 16px; height: 16px; fill: currentColor; }
+#aboutDialog a { overflow-wrap: anywhere; }
+#aboutDialog a.btn { text-decoration: none; }
+#aboutDialog a.btn.primary { color: var(--on-accent); }
+@media (max-width: 920px) { .topbar { flex-wrap: wrap; } }
+#aboutDialog a.btn { display: inline-flex; align-items: center; }

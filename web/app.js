@@ -1478,4 +1478,5 @@
       message.textContent = "Could not check for updates.";
     }
   });
+  $("aboutBtn").addEventListener("click", () => $("aboutDialog").showModal());
 })();

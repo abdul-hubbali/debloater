@@ -51,7 +51,14 @@
   var SKINS = ["default", "oneui", "miui", "apple", "material", "adventure", "quest", "glass"];
   var skin = "default";
   try { var saved = localStorage.getItem(KEY); if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
+  // A cookie is shared by every port on 127.0.0.1, so it survives a launch on another port.
+  var done = /(?:^|; )debloater-setup=(\w+)/.exec(String(document.cookie || ""));
+  if (done && SKINS.indexOf(done[1]) >= 0) skin = done[1];
   root.setAttribute("data-skin", skin);
+
+  function remember(value) {
+    document.cookie = "debloater-setup=" + value + "; max-age=31536000; path=/; SameSite=Strict";
+  }
 
   window.initStyleGate = function () {
     var gate = document.getElementById("gate");
@@ -63,7 +70,7 @@
     var mine = os && document.querySelector('[data-os="' + os + '"]');
     if (mine) mine.classList.add("primary"); // highlight this computer's download
     var acks = gate.querySelectorAll("[data-ack]");
-    var accepted = false;
+    var accepted = !!done; // the start-up screen is for the first launch only
 
     function ready() { return accepted || Array.prototype.every.call(acks, function (a) { return a.checked; }); }
     function open() {
@@ -78,14 +85,15 @@
       if (e.target.name === "skin") {
         root.setAttribute("data-skin", e.target.value);
         try { localStorage.setItem(KEY, e.target.value); } catch (err) { /* private mode */ }
+        if (accepted) remember(e.target.value);
       }
       ok.disabled = !ready();
     });
     // Escape must not skip the safety checks.
     gate.addEventListener("cancel", function (e) { if (!accepted) e.preventDefault(); });
     gate.addEventListener("close", function () { if (!accepted) open(); });
-    ok.addEventListener("click", function () { if (ready()) { accepted = true; gate.close(); } });
+    ok.addEventListener("click", function () { if (ready()) { accepted = true; remember(root.getAttribute("data-skin")); gate.close(); } });
     document.getElementById("skinBtn").addEventListener("click", open);
-    open();
+    if (!accepted) open();
   };
 })();

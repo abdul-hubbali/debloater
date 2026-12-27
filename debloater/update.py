@@ -24,7 +24,7 @@ def check_update(opener=urllib.request.urlopen, current=__version__):
         with opener(request, timeout=10) as response:
             tag = json.load(response)["tag_name"]
     except urllib.error.HTTPError as error:
-        result["message"] = ("You are using the latest version." if error.code == 404
+        result["message"] = ("No releases have been published yet." if error.code == 404
                              else "GitHub refused the request. Try again later.")
         return result
     except (OSError, ValueError, KeyError, TypeError):
