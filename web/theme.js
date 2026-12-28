@@ -48,7 +48,7 @@
   "use strict";
   var root = document.documentElement;
   var KEY = "debloater-skin";
-  var SKINS = ["default", "oneui", "miui", "apple", "material", "adventure", "quest", "glass"];
+  var SKINS = ["default", "oneui", "miui", "apple", "material", "adventure", "quest", "glass", "kawaii", "claude", "xda", "github"];
   var skin = "default";
   try { var saved = localStorage.getItem(KEY); if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
   // A cookie is shared by every port on 127.0.0.1, so it survives a launch on another port.
@@ -70,13 +70,34 @@
     var mine = os && document.querySelector('[data-os="' + os + '"]');
     if (mine) mine.classList.add("primary"); // highlight this computer's download
     var acks = gate.querySelectorAll("[data-ack]");
-    var accepted = !!done; // the start-up screen is for the first launch only
+    var checked = !!done; // the safety checkboxes are for the first launch only
+    var seen = /(?:^|; )debloater-accepted=(\w+)/.exec(String(document.cookie || ""));
+    var agreed = seen ? seen[1] : ""; // the style whose disclaimer was last accepted
+    var texts = gate.querySelectorAll("[data-disclaimer]");
 
-    function ready() { return accepted || Array.prototype.every.call(acks, function (a) { return a.checked; }); }
-    function open() {
-      safety.classList.toggle("hidden", accepted);
-      ok.textContent = accepted ? "Done" : "Continue";
+    function current_() { return root.getAttribute("data-skin"); }
+    function accepted() { return checked && agreed === current_(); }
+    function ready() { return checked || Array.prototype.every.call(acks, function (a) { return a.checked; }); }
+    var no = document.getElementById("gateNo");
+    var declined = document.getElementById("gateDeclined");
+    function decline(yes) {
+      Array.prototype.forEach.call(gate.children, function (el) { el.classList.toggle("hidden", yes); });
+      declined.classList.toggle("hidden", !yes);
+      safety.classList.toggle("hidden", yes || checked);
+    }
+    no.addEventListener("click", function () { decline(true); });
+    document.getElementById("gateBack").addEventListener("click", function () { decline(false); showDisclaimer(); });
+    function showDisclaimer() {
+      Array.prototype.forEach.call(texts, function (t) {
+        t.hidden = t.getAttribute("data-disclaimer") !== current_();
+        if (!t.hidden) ok.textContent = accepted() ? "Done" : t.getAttribute("data-button");
+      });
       ok.disabled = !ready();
+      no.hidden = accepted(); // nothing to decline once this style is accepted
+    }
+    function open() {
+      decline(false);
+      showDisclaimer();
       var current = gate.querySelector('input[value="' + root.getAttribute("data-skin") + '"]');
       if (current) current.checked = true;
       gate.showModal();
@@ -85,15 +106,21 @@
       if (e.target.name === "skin") {
         root.setAttribute("data-skin", e.target.value);
         try { localStorage.setItem(KEY, e.target.value); } catch (err) { /* private mode */ }
-        if (accepted) remember(e.target.value);
       }
-      ok.disabled = !ready();
+      showDisclaimer();
     });
-    // Escape must not skip the safety checks.
-    gate.addEventListener("cancel", function (e) { if (!accepted) e.preventDefault(); });
-    gate.addEventListener("close", function () { if (!accepted) open(); });
-    ok.addEventListener("click", function () { if (ready()) { accepted = true; remember(root.getAttribute("data-skin")); gate.close(); } });
+    // Escape must not skip the safety checks or the disclaimer.
+    gate.addEventListener("cancel", function (e) { if (!accepted()) e.preventDefault(); });
+    gate.addEventListener("close", function () { if (!accepted()) open(); });
+    ok.addEventListener("click", function () {
+      if (!ready()) return;
+      checked = true;
+      agreed = current_();
+      remember(agreed);
+      document.cookie = "debloater-accepted=" + agreed + "; max-age=31536000; path=/; SameSite=Strict";
+      gate.close();
+    });
     document.getElementById("skinBtn").addEventListener("click", open);
-    if (!accepted) open();
+    if (!accepted()) open();
   };
 })();
