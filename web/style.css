@@ -597,3 +597,29 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 @media (max-width: 920px) { .topbar { flex-wrap: wrap; } }
 #aboutDialog a.btn { display: inline-flex; align-items: center; }
 #usbHelp { margin-top: 16px; } #usbHelp a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+
+/* Kawaii and Claude-inspired styles, and the per-style disclaimer. */
+:root:root[data-skin="kawaii"] { --bg: #fff0f6; --surface: #fffafd; --surface-soft: #ffe4ef; --field: #fffafd; --rule: #f2a7c6; --accent: #b82a6b; --accent-dark: #962056; --accent-soft: #ffdcea; --on-accent: #fff; --radius: 26px; --radius-sm: 18px; }
+:root:root[data-skin="kawaii"][data-theme="dark"] { --bg: #25141d; --surface: #321c28; --surface-soft: #3d2231; --field: #321c28; --rule: #8d4a6a; --accent: #ff9cc6; --accent-dark: #ff9cc6; --accent-soft: #55283e; --on-accent: #35101f; }
+:root:root[data-skin="kawaii"] body { font-family: ui-rounded, "Nunito", "Quicksand", system-ui, sans-serif; }
+:root:root[data-skin="claude"] { --bg: #faf9f5; --surface: #fff; --surface-soft: #f0eee6; --field: #fff; --rule: #dedbd0; --accent: #a84b2f; --accent-dark: #8c3d25; --accent-soft: #f5e3dc; --on-accent: #fff; --radius: 14px; --radius-sm: 8px; }
+:root:root[data-skin="claude"][data-theme="dark"] { --bg: #262624; --surface: #30302e; --surface-soft: #393937; --field: #30302e; --rule: #4d4c48; --accent: #e59577; --accent-dark: #e59577; --accent-soft: #4a342c; --on-accent: #2a130a; }
+:root:root[data-skin="claude"] body { font-family: system-ui, sans-serif; }
+:root:root[data-skin="claude"] :is(h1, h2, h3) { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+.disclaimer { margin: 16px 0 0; padding: 4px 16px; background: var(--accent-soft); border-radius: var(--radius-sm); line-height: 1.5; }
+.disclaimer[hidden] { display: none; }
+.gate input { accent-color: var(--accent); }
+
+/* XDA-inspired style. */
+:root:root[data-skin="xda"] { --bg: #eef0f3; --surface: #fff; --surface-soft: #e4e7ec; --field: #fff; --rule: #c3c9d2; --accent: #a84e00; --accent-dark: #8a4000; --accent-soft: #fdebd7; --on-accent: #fff; --radius: 4px; --radius-sm: 3px; }
+:root:root[data-skin="xda"][data-theme="dark"] { --bg: #16191e; --surface: #21262d; --surface-soft: #2a3039; --field: #21262d; --rule: #454e5b; --accent: #ffa047; --accent-dark: #ffa047; --accent-soft: #433021; --on-accent: #241200; }
+:root:root[data-skin="xda"] body { font-family: Verdana, "Segoe UI", system-ui, sans-serif; }
+:root:root[data-skin="xda"] :is(.card, .group, .gate) { border-top: 3px solid var(--accent); }
+
+/* GitHub-inspired style. */
+:root:root[data-skin="github"] { --bg: #f6f8fa; --surface: #fff; --surface-soft: #f0f3f6; --field: #fff; --rule: #d1d9e0; --accent: #0969da; --accent-dark: #0757b5; --accent-soft: #ddf4ff; --on-accent: #fff; --radius: 6px; --radius-sm: 6px; }
+:root:root[data-skin="github"][data-theme="dark"] { --bg: #0d1117; --surface: #151b23; --surface-soft: #212830; --field: #0d1117; --rule: #3d444d; --accent: #58a6ff; --accent-dark: #58a6ff; --accent-soft: #142c4a; --on-accent: #04152b; }
+:root:root[data-skin="github"] body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, sans-serif; }
+:root:root[data-skin="github"] .btn.primary { background: #1f7a35; border-color: #1f7a35; color: #fff; }
+.gate #gateNo { margin-left: 8px; }
+.gate [hidden] { display: none; }
