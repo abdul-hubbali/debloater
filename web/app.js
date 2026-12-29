@@ -1496,7 +1496,7 @@
       $("updateLink").classList.add("hidden");
       $("updateQuit").classList.remove("hidden");
     } catch (error) {
-      message.textContent = error.message || String(error);
+      message.textContent = `${error.message || String(error)} You can get it from GitHub instead.`;
       $("updateApply").disabled = false;
     }
   });

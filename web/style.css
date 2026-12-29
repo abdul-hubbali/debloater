@@ -623,3 +623,12 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 :root:root[data-skin="github"] .btn.primary { background: #1f7a35; border-color: #1f7a35; color: #fff; }
 .gate #gateNo { margin-left: 8px; }
 .gate [hidden] { display: none; }
+
+/* Gentle motion, only for people who have not asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  body, .gate, .disclaimer { transition: background-color .25s ease, color .25s ease, border-color .25s ease; }
+  /* Restarts whenever a disclaimer goes from hidden to shown. */
+  .disclaimer:not([hidden]) { animation: disclaimer-in .25s ease-out; }
+  @keyframes disclaimer-in { from { opacity: 0; transform: translateY(6px); } }
+}
+#updateDialog a.btn { display: inline-block; text-decoration: none; }
