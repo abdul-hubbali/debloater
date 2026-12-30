@@ -468,9 +468,6 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 :root:root[data-skin="miui"] { --bg: #f7f7f7; --accent: #1765e8; --accent-dark: #1765e8; --accent-soft: color-mix(in srgb, #1765e8 12%, transparent); --on-accent: #fff; --radius: 18px; --radius-sm: 14px; }
 :root:root[data-skin="miui"][data-theme="dark"] { --bg: #0d0d0d; --surface: #1c1c1e; --surface-soft: #1c1c1e; --field: #1c1c1e; --accent: #70a5ff; --accent-dark: #70a5ff; --on-accent: #06101f; }
 :root:root[data-skin="miui"] body { font-family: "MiSans", "Lexend", system-ui, sans-serif; }
-:root:root[data-skin="apple"] { --bg: #f2f2f7; --accent: #0068d9; --accent-dark: #0068d9; --accent-soft: color-mix(in srgb, #0068d9 12%, transparent); --on-accent: #fff; --radius: 12px; --radius-sm: 8px; }
-:root:root[data-skin="apple"][data-theme="dark"] { --bg: #000; --surface: #1c1c1e; --surface-soft: #1c1c1e; --field: #1c1c1e; --accent: #4ca3ff; --accent-dark: #4ca3ff; --on-accent: #06101f; }
-:root:root[data-skin="apple"] body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; }
 :root:root[data-skin="material"] { --bg: #f5fbf4; --accent: #2e6a4a; --accent-dark: #2e6a4a; --accent-soft: color-mix(in srgb, #2e6a4a 12%, transparent); --on-accent: #fff; --radius: 24px; --radius-sm: 16px; }
 :root:root[data-skin="material"][data-theme="dark"] { --bg: #0f1511; --surface: #1b211d; --surface-soft: #1b211d; --field: #1b211d; --accent: #8fd6ad; --accent-dark: #8fd6ad; --on-accent: #06101f; }
 :root:root[data-skin="material"] body { font-family: "Roboto Flex", Roboto, system-ui, sans-serif; }
@@ -483,7 +480,6 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 :root[data-skin]:not([data-skin="default"]) .segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
 :root[data-skin]:not([data-skin="default"]) .item input[type=checkbox][data-select] { appearance: none; width: 40px; height: 22px; border: 0; border-radius: 11px; cursor: pointer; background: radial-gradient(circle 8px at 11px 50%, #fff 98%, transparent) #8e9096; }
 :root[data-skin]:not([data-skin="default"]) .item input[type=checkbox][data-select]:checked { background: radial-gradient(circle 8px at 29px 50%, #fff 98%, transparent) var(--accent); }
-:root:root[data-skin="apple"] .item input[data-select]:checked { background-color: #34c759; }
 :root[data-skin]:not([data-skin="default"]) .item input[data-select]:disabled { opacity: .45; }
 :root[data-skin]:not([data-skin="default"]) .item:has(> input[data-select]) { grid-template-columns: 40px minmax(0, 1fr) auto; }
 :root[data-skin]:not([data-skin="default"]) .device-summary .eyebrow { display: none; }
@@ -623,3 +619,102 @@ input[type=text]:focus, input[type=search]:focus, select:focus { border-color: v
 :root:root[data-skin="github"] .btn.primary { background: #1f7a35; border-color: #1f7a35; color: #fff; }
 .gate #gateNo { margin-left: 8px; }
 .gate [hidden] { display: none; }
+
+/* Gentle motion, only for people who have not asked for less. */
+@media (prefers-reduced-motion: no-preference) {
+  body, .gate, .disclaimer { transition: background-color .25s ease, color .25s ease, border-color .25s ease; }
+  /* Restarts whenever a disclaimer goes from hidden to shown. */
+  .disclaimer:not([hidden]) { animation: disclaimer-in .25s ease-out; }
+  @keyframes disclaimer-in { from { opacity: 0; transform: translateY(6px); } }
+}
+#updateDialog a.btn { display: inline-block; text-decoration: none; }
+
+/* Compact style picker and always-visible dialog buttons. */
+#gate fieldset { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 6px; }
+#gate fieldset legend { margin-bottom: 8px; }
+#gate fieldset label { padding: 6px 10px; font-size: .9rem; }
+#gate .gate-actions { position: sticky; bottom: -24px; display: flex; flex-wrap: wrap; gap: 8px; margin: 12px -24px -24px; padding: 12px 24px 16px; background: var(--surface); border-top: 1px solid var(--rule); }
+#gate .gate-actions .btn { margin: 0; }
+#gate .gate-actions.hidden { display: none; }
+
+/* Dark mode wipe. Other transitions pause so the two do not overlap. */
+.theme-wipe * { transition: none !important; }
+.theme-wipe::view-transition-old(root) { animation: none; mix-blend-mode: normal; }
+.theme-wipe::view-transition-new(root) { mix-blend-mode: normal; animation: theme-wipe .5s ease-in-out; }
+@keyframes theme-wipe {
+  from { clip-path: circle(0 at var(--wipe-x) var(--wipe-y)); }
+  to { clip-path: circle(var(--wipe-r) at var(--wipe-x) var(--wipe-y)); }
+}
+/* Starts gently, then accelerates into the button like a vacuum. */
+@keyframes theme-suck {
+  from { clip-path: circle(var(--wipe-r) at var(--wipe-x) var(--wipe-y)); }
+  to { clip-path: circle(0 at var(--wipe-x) var(--wipe-y)); }
+}
+
+/* Going light: the old dark page sits on top and shrinks into the button. */
+.theme-wipe.to-light::view-transition-new(root) { animation: none; }
+.theme-wipe.to-light::view-transition-old(root) { z-index: 1; animation: theme-suck .65s cubic-bezier(.6, 0, .9, .4) forwards; }
+
+/* "Nothing": monochrome, dot-matrix headings, a little red. Font: Doto (OFL). */
+@font-face { font-family: "Doto"; font-weight: 800; font-display: swap; src: url("/static/doto.woff2") format("woff2"); }
+:root:root[data-skin="nothing"] { --bg: #f0f0ee; --surface: #fff; --surface-soft: #f6f6f4; --field: #fff; --rule: #d8d8d4; --accent: #0e0e0e; --accent-dark: #333336; --accent-soft: rgba(14,14,14,.07); --on-accent: #fff; --radius: 24px; --radius-sm: 16px; --dot: #c9c9c5; }
+:root:root[data-skin="nothing"][data-theme="dark"] { --bg: #000; --surface: #141414; --surface-soft: #1b1b1c; --field: #1b1b1c; --rule: #333336; --accent: #f4f4f2; --accent-dark: #d6d6d4; --accent-soft: rgba(244,244,242,.1); --on-accent: #0e0e0e; --dot: #2a2a2c; }
+:root:root[data-skin="nothing"] body { background: radial-gradient(var(--dot) 1px, transparent 1.5px) 0 0 / 16px 16px var(--bg); }
+:root:root[data-skin="nothing"] :is(h1, .step .num) { font-family: "Doto", ui-monospace, monospace; font-weight: 800; }
+:root:root[data-skin="nothing"] :is(.btn, .segmented, .segmented button, .step) { border-radius: 999px; }
+:root:root[data-skin="nothing"] .step.active::before { content: ""; width: 8px; height: 8px; margin-right: 8px; border-radius: 4px; background: #d71921; }
+:root:root[data-skin="nothing"] #panel-connect .card { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius); padding: 20px 24px; }
+:root:root[data-skin="nothing"] .item input[type=checkbox][data-select]:checked { background: radial-gradient(circle 8px at 29px 50%, var(--on-accent) 98%, transparent) var(--accent); }
+
+/* The Review toolbar stays on screen while scrolling, so it needs a solid backing. */
+#panel-review .review-toolbar.card { background: var(--bg); padding: 8px 0; }
+
+/* ---- Responsive: tablets and narrow windows ---- */
+@media (max-width: 920px) {
+  .topbar { height: auto; min-height: var(--topbar-h); padding-top: 8px; padding-bottom: 8px; position: static; }
+  .topbar-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .stepper { top: 0; }
+  #panel-review .review-toolbar.card { position: static; }
+  .status-box, .fine-print, .help-details, .item { overflow-wrap: anywhere; }
+}
+/* Phones */
+@media (max-width: 620px) {
+  .topbar .session-badge, .brand-sub, .brand-credit { display: none; }
+  .topbar-actions { width: 100%; justify-content: flex-start; gap: 4px; }
+  .topbar-actions .btn { min-height: 40px; padding-left: 10px; padding-right: 10px; }
+  .actionbar, .action-bar { flex-wrap: wrap; gap: 8px; bottom: 6px; padding: 10px 12px; }
+  .actionbar select, .action-bar select { max-width: 100%; }
+  .actionbar .btn.primary, .action-bar .btn.primary { width: 100%; }
+  .actionbar p, .action-bar p { display: none; }
+  .row-actions .btn { flex: 1 1 auto; }
+}
+@media (max-width: 920px) {
+  #reviewFooter { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px; bottom: 6px; }
+  #reviewFooter .footer-count { flex: 1 1 auto; }
+  #reviewFooter #selectedHint, #reviewFooter .policy span { display: none; }
+  #reviewFooter .policy { flex: 1 1 200px; margin: 0; }
+  #reviewFooter select { width: 100%; }
+  #reviewFooter #applyBtn { width: auto; margin: 0; }
+}
+@media (max-width: 620px) {
+  #reviewFooter #applyBtn { width: 100%; min-height: 44px; }
+  .brand-mark, .topbar .logo { display: none; }
+  .topbar-actions { gap: 0; }
+  .topbar-actions .btn { padding-left: 7px; padding-right: 7px; font-size: 13px; }
+  .about-btn .gh-mark { display: none; }
+}
+@media (max-width: 920px) {
+  /* The menu needs its caption, and a disabled Apply button needs its reason. */
+  #reviewFooter .policy span { display: block; font-size: 12px; }
+  #reviewFooter:has(#applyBtn:disabled) #selectedHint { display: block; font-size: 12px; }
+  #reviewFooter .policy { flex-direction: column; align-items: stretch; gap: 2px; }
+}
+
+/* Footer: a card that lines up with the content and follows the chosen style */
+.footer { border: 1px solid var(--rule); border-radius: var(--radius); margin: 0 auto 20px; width: calc(100% - 40px); }
+:root:root[data-skin="adventure"] .footer { border: 3px solid var(--rule); box-shadow: 4px 4px 0 var(--rule); }
+:root:root[data-skin="quest"] .footer { border: 4px double var(--rule); }
+:root:root[data-skin="glass"] .footer { -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); }
+.footer { width: min(1180px, calc(100% - 40px)); }
+:root[data-skin]:not([data-skin="default"]) .footer { width: min(1040px, calc(100% - 40px)); justify-self: center; }
+@media (max-width: 620px) { .footer, :root[data-skin]:not([data-skin="default"]) .footer { width: calc(100% - 24px); } }

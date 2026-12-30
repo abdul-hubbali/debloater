@@ -443,8 +443,8 @@
   <h2 id="updateTitle">Updates</h2>
   <p id="updateMessage" aria-live="polite"></p>
   <p><button class="btn primary hidden" id="updateApply" type="button">Download and install</button>
+     <a id="updateLink" class="btn hidden" target="_blank" rel="noopener noreferrer">Get it from GitHub</a>
      <button class="btn primary hidden" id="updateQuit" type="button">Quit now</button></p>
-  <p><a id="updateLink" class="hidden" target="_blank" rel="noopener noreferrer">Open the download page</a></p>
   <form method="dialog"><button class="btn">Close</button></form>
 </dialog>
 <dialog class="gate" id="aboutDialog" aria-labelledby="aboutTitle">
@@ -463,7 +463,7 @@
 </dialog>
 <dialog class="gate" id="gate" aria-labelledby="gateTitle">
   <h2 id="gateTitle">Choose your style</h2>
-  <fieldset><legend class="muted">You can change this later with the Style button.</legend><label><input type="radio" name="skin" value="default">Default</label><label><input type="radio" name="skin" value="oneui">One UI</label><label><input type="radio" name="skin" value="miui">MIUI</label><label><input type="radio" name="skin" value="apple">Apple</label><label><input type="radio" name="skin" value="material">Material You</label><label><input type="radio" name="skin" value="adventure">Adventure</label><label><input type="radio" name="skin" value="quest">Quest</label><label><input type="radio" name="skin" value="glass">Glass</label><label><input type="radio" name="skin" value="kawaii">Kawaii</label><label><input type="radio" name="skin" value="claude">Claude-inspired</label><label><input type="radio" name="skin" value="xda">XDA-inspired</label><label><input type="radio" name="skin" value="github">GitHub-inspired</label></fieldset>
+  <fieldset><legend class="muted">You can change this later with the Style button.</legend><label><input type="radio" name="skin" value="default">Default</label><label><input type="radio" name="skin" value="oneui">One UI</label><label><input type="radio" name="skin" value="miui">MIUI</label><label><input type="radio" name="skin" value="nothing">Nothing</label><label><input type="radio" name="skin" value="material">Material You</label><label><input type="radio" name="skin" value="adventure">Adventure</label><label><input type="radio" name="skin" value="quest">Quest</label><label><input type="radio" name="skin" value="glass">Glass</label><label><input type="radio" name="skin" value="kawaii">Kawaii</label><label><input type="radio" name="skin" value="claude">Claude-inspired</label><label><input type="radio" name="skin" value="xda">XDA-inspired</label><label><input type="radio" name="skin" value="github">GitHub-inspired</label></fieldset>
   <div id="gateSafety">
     <p><strong>Before you continue</strong></p>
     <label class="ack"><input type="checkbox" data-ack>I understand that this tool uses ADB (Android Debug Bridge) to read my phone and, when I approve, change its apps and settings.</label>
@@ -484,9 +484,9 @@
     <p>Risk detected: a human with a cleanup list. Removing or restricting apps may break features, erase data or cause startup problems. Undo has limits. Back up your phone before proceeding.</p>
     <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
   </section>
-  <section class="disclaimer" data-disclaimer="apple" data-button="Continue" hidden>
-    <h3>⌘ Think before you tap.</h3>
-    <p>Less clutter is lovely. A missing feature isn’t. Changes made here can affect how your phone works, and some data can’t be recovered. Back up first. Choose carefully.</p>
+  <section class="disclaimer" data-disclaimer="nothing" data-button="Proceed" hidden>
+    <h3>● ● ● Read before you remove.</h3>
+    <p>Nothing extra is the goal. Nothing working is not. Removing or restricting apps can break features, lose data or affect restarts, and Undo has limits. Back up first.</p>
     <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
   </section>
   <section class="disclaimer" data-disclaimer="material" data-button="I’ve read this" hidden>
@@ -535,8 +535,10 @@
     <p>This tool removes, disables or restricts apps through ADB. Features may break, app data may be lost and your phone may have startup trouble. Not every change can be reverted. Back up your phone and review each selection before applying it.</p>
     <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
   </section>
-  <button class="btn primary" id="gateOk" type="button">Continue</button>
-  <button class="btn" id="gateNo" type="button">I do not accept</button>
+  <div class="gate-actions">
+    <button class="btn primary" id="gateOk" type="button">Continue</button>
+    <button class="btn" id="gateNo" type="button">I do not accept</button>
+  </div>
   <div id="gateDeclined" class="hidden" role="status">
     <p><strong>You did not accept the disclaimer.</strong></p>
     <p>The tool stays locked. You can close this tab, or go back and read it again.</p>
