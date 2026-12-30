@@ -22,6 +22,23 @@
     }
   }
 
+  // Dark grows out of the button; going light sucks it back in.
+  function wipe(from, next, change) {
+    var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (calm || !document.startViewTransition) { change(); return; }
+    var box = from.getBoundingClientRect();
+    root.style.setProperty("--wipe-x", box.left + box.width / 2 + "px");
+    root.style.setProperty("--wipe-y", box.top + box.height / 2 + "px");
+    // Just far enough to reach the farthest corner, so no time is spent off screen.
+    var x = box.left + box.width / 2, y = box.top + box.height / 2;
+    root.style.setProperty("--wipe-r", Math.ceil(Math.hypot(
+      Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y))) + "px");
+    root.classList.add("theme-wipe");
+    root.classList.toggle("to-light", next === "light");
+    function end() { root.classList.remove("theme-wipe", "to-light"); }
+    document.startViewTransition(change).finished.then(end, end);
+  }
+
   // No saved choice: detect the OS mode on launch and keep following it.
   apply(stored() || system());
 
@@ -33,7 +50,7 @@
     btn.addEventListener("click", function () {
       var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
       try { localStorage.setItem(KEY, next); } catch (e) { /* private mode */ }
-      apply(next);
+      wipe(btn, next, function () { apply(next); });
     });
   });
 
@@ -48,11 +65,13 @@
   "use strict";
   var root = document.documentElement;
   var KEY = "debloater-skin";
-  var SKINS = ["default", "oneui", "miui", "apple", "material", "adventure", "quest", "glass", "kawaii", "claude", "xda", "github"];
+  var SKINS = ["default", "oneui", "miui", "nothing", "material", "adventure", "quest", "glass", "kawaii", "claude", "xda", "github"];
   var skin = "default";
-  try { var saved = localStorage.getItem(KEY); if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
+  try { var saved = localStorage.getItem(KEY); if (saved === "apple") saved = "nothing"; // Apple was replaced
+    if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
   // A cookie is shared by every port on 127.0.0.1, so it survives a launch on another port.
   var done = /(?:^|; )debloater-setup=(\w+)/.exec(String(document.cookie || ""));
+  if (done && done[1] === "apple") done[1] = "nothing";
   if (done && SKINS.indexOf(done[1]) >= 0) skin = done[1];
   root.setAttribute("data-skin", skin);
 

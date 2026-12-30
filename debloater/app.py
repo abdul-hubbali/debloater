@@ -169,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             self._serve_index()
             return
-        if path in {"/static/app.js", "/static/style.css", "/static/theme.js", "/static/figure.js"}:
+        if path in {"/static/app.js", "/static/style.css", "/static/theme.js", "/static/figure.js", "/static/doto.woff2"}:
             self._serve_static(path.rsplit("/", 1)[-1])
             return
         if path == "/favicon.ico":
