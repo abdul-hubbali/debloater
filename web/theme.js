@@ -65,14 +65,14 @@
   "use strict";
   var root = document.documentElement;
   var KEY = "debloater-skin";
-  var SKINS = ["default", "oneui", "miui", "nothing", "material", "adventure", "quest", "glass", "kawaii", "claude", "xda", "github"];
+  var ID = /^[a-z][a-z0-9-]*$/; // "default" or the id of an installed theme
   var skin = "default";
   try { var saved = localStorage.getItem(KEY); if (saved === "apple") saved = "nothing"; // Apple was replaced
-    if (SKINS.indexOf(saved) >= 0) skin = saved; } catch (e) { /* private mode */ }
+    if (ID.test(saved || "")) skin = saved; } catch (e) { /* private mode */ }
   // A cookie is shared by every port on 127.0.0.1, so it survives a launch on another port.
   var done = /(?:^|; )debloater-setup=(\w+)/.exec(String(document.cookie || ""));
   if (done && done[1] === "apple") done[1] = "nothing";
-  if (done && SKINS.indexOf(done[1]) >= 0) skin = done[1];
+  if (done && ID.test(done[1])) skin = done[1];
   root.setAttribute("data-skin", skin);
 
   function remember(value) {
@@ -92,7 +92,49 @@
     var checked = !!done; // the safety checkboxes are for the first launch only
     var seen = /(?:^|; )debloater-accepted=(\w+)/.exec(String(document.cookie || ""));
     var agreed = seen ? seen[1] : ""; // the style whose disclaimer was last accepted
-    var texts = gate.querySelectorAll("[data-disclaimer]");
+    var fieldset = gate.querySelector("fieldset");
+    var texts = [];
+    function add(tag, text, parent) {
+      var el = document.createElement(tag);
+      el.textContent = text;
+      parent.appendChild(el);
+      return el;
+    }
+    // Rebuild the choices and disclaimers for whatever is installed.
+    function show(list) {
+      Array.prototype.forEach.call(gate.querySelectorAll("[data-added]"), function (el) { el.remove(); });
+      list.forEach(function (theme) {
+        var label = add("label", "", fieldset);
+        label.setAttribute("data-added", "");
+        var radio = add("input", "", label);
+        radio.type = "radio"; radio.name = "skin"; radio.value = theme.id;
+        label.appendChild(document.createTextNode(theme.name));
+        var section = document.createElement("section");
+        section.className = "disclaimer";
+        section.hidden = true;
+        section.setAttribute("data-added", "");
+        section.setAttribute("data-disclaimer", theme.id);
+        section.setAttribute("data-button", theme.button);
+        theme.disclaimer.forEach(function (line, i) { add(i ? "p" : "h3", line, section); });
+        gate.insertBefore(section, document.getElementById("gateOk").parentNode);
+      });
+      texts = gate.querySelectorAll("[data-disclaimer]");
+      var have = gate.querySelector('input[value="' + current_() + '"]');
+      if (!have) root.setAttribute("data-skin", "default"); // removed, or not downloaded yet
+    }
+    function load() {
+      return fetch("/themes.json").then(function (r) { return r.json(); })
+        .then(function (data) { show(data.themes); }, function () { show([]); });
+    }
+    window.reloadThemes = function () {
+      var link = document.getElementById("themesCss");
+      link.href = "/themes.css?" + Date.now();
+      return load().then(function () {
+        var current = gate.querySelector('input[value="' + current_() + '"]');
+        if (current) current.checked = true;
+        showDisclaimer();
+      });
+    };
 
     function current_() { return root.getAttribute("data-skin"); }
     function accepted() { return checked && agreed === current_(); }
@@ -140,6 +182,6 @@
       gate.close();
     });
     document.getElementById("skinBtn").addEventListener("click", open);
-    if (!accepted()) open();
+    load().then(function () { if (!accepted()) open(); });
   };
 })();

@@ -270,3 +270,7 @@ On a server or any machine without a GUI, use the terminal version in the `headl
 ## Updating
 
 Press **Updates**, then **Download and install**, and restart Debloater. Git copies and packaged builds are updated by hand.
+
+## Themes
+
+Only the default theme ships with the app. **Style → Additional themes** downloads others from [Theme_Park](https://github.com/abdul-hubbali/Theme_Park).

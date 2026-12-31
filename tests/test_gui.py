@@ -73,12 +73,10 @@ class StaticAndCspTests(unittest.TestCase):
         for token in ("--fg-hi", "--fg-edge", "--fg-mid", "--fg-lo", "--fg-plate"):
             self.assertIn(token, css)
 
-    def test_glass_effects_stay_in_the_glass_style(self):
+    def test_glass_effects_are_not_in_the_core_stylesheet(self):
         css = (WEB / "style.css").read_text(encoding="utf-8")
-        rules = [r for r in css.split("}") if "backdrop-filter" in r]
-        self.assertTrue(rules)
-        for rule in rules:
-            self.assertIn('data-skin="glass"', rule)
+        self.assertNotIn("backdrop-filter:", css.split('data-skin="default"')[0][-200:])
+        self.assertNotIn('data-skin="glass"', css)
 
 
 @unittest.skipUnless(shutil.which("node"), "node is not installed")

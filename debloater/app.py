@@ -15,6 +15,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from . import APP_NAME, __version__
+from . import themes
 from .update import apply_update, check_update, manual_reason
 from .platform_tools import install as install_platform_tools, installed_path
 from .adb import Adb, AdbError, adb_install_hint
@@ -169,8 +170,33 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             self._serve_index()
             return
-        if path in {"/static/app.js", "/static/style.css", "/static/theme.js", "/static/figure.js", "/static/doto.woff2"}:
+        if path in {"/static/app.js", "/static/style.css", "/static/theme.js", "/static/figure.js"}:
             self._serve_static(path.rsplit("/", 1)[-1])
+            return
+        if path == "/themes.css":
+            self._headers(200, "text/css; charset=utf-8")
+            self.wfile.write(themes.stylesheet().encode("utf-8"))
+            return
+        if path == "/themes.json":
+            self._json({"themes": themes.installed()})
+            return
+        if path.startswith("/themes/") and path.count("/") == 3:
+            _, _, theme_id, name = path.split("/")
+            data = themes.asset(theme_id, name)
+            if data is None:
+                self._error("Not found.", 404)
+                return
+            self._headers(200, mimetypes.guess_type(name)[0] or "application/octet-stream")
+            self.wfile.write(data)
+            return
+        if path == "/api/catalog":
+            if not self._token_ok():
+                self._error("Unauthorized.", 401)
+                return
+            try:
+                self._json({"themes": themes.catalog()})
+            except (OSError, ValueError, KeyError, TypeError):
+                self._error("Could not load the theme list. Check your connection.", 502)
             return
         if path == "/favicon.ico":
             self._headers(204, "image/x-icon")
@@ -312,6 +338,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"version": apply_update()})
             except (OSError, ValueError, SyntaxError, zipfile.BadZipFile) as exc:
                 raise ApiError(f"The update was not installed. {exc}")
+            return
+        if path in ("/api/themes/install", "/api/themes/remove"):
+            theme_id = str(data.get("id", ""))
+            try:
+                if path.endswith("install"):
+                    themes.install(theme_id)
+                else:
+                    themes.remove(theme_id)
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                raise ApiError(f"The theme was not installed. {exc}")
+            self._json({"ok": True})
             return
         if path == "/api/quit":
             self._json({"ok": True})
