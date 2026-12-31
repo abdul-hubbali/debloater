@@ -7,6 +7,7 @@
 <meta name="debloater-token" content="__TOKEN__">
 <title>Debloater</title>
 <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/themes.css" id="themesCss">
 <script src="/static/theme.js"></script>
 </head>
 <body>
@@ -23,7 +24,7 @@
       </div>
     </div>
     <div class="topbar-actions">
-      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.6</span>
+      <span class="session-badge" id="versionBadge" title="Debloater version">v1.0.9</span>
       <span class="session-badge" id="sessionBadge" title="Session files are saved on this computer">local session</span>
       <button class="btn ghost small" id="skinBtn" type="button">Style</button>
       <button class="btn ghost small" id="updateBtn" type="button">Updates</button>
@@ -461,9 +462,16 @@
     <form method="dialog"><button class="btn">Close</button></form>
   </div>
 </dialog>
+<dialog class="gate" id="themeStore" aria-labelledby="storeTitle">
+  <h2 id="storeTitle">Additional themes</h2>
+  <p class="muted" id="storeMessage" aria-live="polite"></p>
+  <ul id="storeList"></ul>
+  <form method="dialog"><button class="btn">Close</button></form>
+</dialog>
 <dialog class="gate" id="gate" aria-labelledby="gateTitle">
   <h2 id="gateTitle">Choose your style</h2>
-  <fieldset><legend class="muted">You can change this later with the Style button.</legend><label><input type="radio" name="skin" value="default">Default</label><label><input type="radio" name="skin" value="oneui">One UI</label><label><input type="radio" name="skin" value="miui">MIUI</label><label><input type="radio" name="skin" value="nothing">Nothing</label><label><input type="radio" name="skin" value="material">Material You</label><label><input type="radio" name="skin" value="adventure">Adventure</label><label><input type="radio" name="skin" value="quest">Quest</label><label><input type="radio" name="skin" value="glass">Glass</label><label><input type="radio" name="skin" value="kawaii">Kawaii</label><label><input type="radio" name="skin" value="claude">Claude-inspired</label><label><input type="radio" name="skin" value="xda">XDA-inspired</label><label><input type="radio" name="skin" value="github">GitHub-inspired</label></fieldset>
+  <fieldset><legend class="muted">You can change this later with the Style button.</legend><label><input type="radio" name="skin" value="default">Default</label></fieldset>
+  <button class="btn small" id="moreThemes" type="button">Additional themes</button>
   <div id="gateSafety">
     <p><strong>Before you continue</strong></p>
     <label class="ack"><input type="checkbox" data-ack>I understand that this tool uses ADB (Android Debug Bridge) to read my phone and, when I approve, change its apps and settings.</label>
@@ -472,67 +480,6 @@
   <section class="disclaimer" data-disclaimer="default" data-button="I understand" hidden>
     <h3>[ ! ] Before you continue</h3>
     <p>Debloater changes apps and settings on your phone through ADB. Features may break, data may be lost and Undo can’t restore everything. Back up your phone and review every item before applying.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="oneui" data-button="Got it" hidden>
-    <h3>◖ Take care of your phone ◗</h3>
-    <p>You’re about to tidy up your phone. Some apps do more than their names suggest, so removing or disabling them may affect other features. Deleted app data may not come back. Back up first, then check your selections.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="miui" data-button="Accept the risk" hidden>
-    <h3>⟨ ! ⟩ Security check</h3>
-    <p>Risk detected: a human with a cleanup list. Removing or restricting apps may break features, erase data or cause startup problems. Undo has limits. Back up your phone before proceeding.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="nothing" data-button="Proceed" hidden>
-    <h3>● ● ● Read before you remove.</h3>
-    <p>Nothing extra is the goal. Nothing working is not. Removing or restricting apps can break features, lose data or affect restarts, and Undo has limits. Back up first.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="material" data-button="I’ve read this" hidden>
-    <h3>◆ ● ▲ Your phone, your choices</h3>
-    <p>You decide what stays. Some choices have side effects: broken features, lost app data or a phone that misbehaves after restarting. Save a backup and look over your picks before applying them.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="adventure" data-button="Begin the expedition" hidden>
-    <h3>⸸ ═══ Danger ahead, explorer! ═══ ⸸</h3>
-    <p>Beyond this point lie mysterious system apps. Remove the wrong one and features may vanish, data may be lost or your phone may not finish its journey back from a restart. Your Undo map doesn’t show every path home. Pack a backup.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="quest" data-button="Accept quest" hidden>
-    <h3>▸▸ New quest: The Bloatware Purge [Lv. ??]</h3>
-    <p>Difficulty: depends on what you tick.</p>
-    <p>Possible penalties: broken features, lost app data, startup trouble.</p>
-    <p>Save point: make a backup now. Undo is not an extra life for everything.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="glass" data-button="I see the risks" hidden>
-    <h3>◇ Handle with care ◇</h3>
-    <p>Let’s be transparent: removing, disabling or restricting apps can break things. Some data can’t be restored. Back up your phone and take a clear look at every selection.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="kawaii" data-button="I’ve been warned ♡" hidden>
-    <h3>૮₍ ˶ᵔ ᵕ ᵔ˶ ₎ა A WITTLE WARNING BEFORE YOU COMMIT PHONE ABUSE ♡</h3>
-    <p>This Debloater removes, disables, or restricts apps through ADB. Basically, it helps you get rid of the stuff you don't want. Unfortunately, your phone might disagree with your choices. Some features may break, app data may disappear, or your phone may decide to stop cooperating entirely. Silly phone.</p>
-    <p>A tiny reminder: The Undo button is not a magical resurrection spell. Once something is gone, it might stay gone. So please, make a backup before playing surgeon with your system apps. And maybe check what you're disabling instead of trusting an app name you found vaguely suspicious. . ദ്ദി(˵ •̀ ᴗ - ˵ ) ✧</p>
-    <p>Oh, and if your alarm doesn't ring tomorrow morning, that's between you and the consequences of your actions. We did warn you. Set a backup alarm, sleepyhead. (˶˃ ᵕ ˂˶)</p>
-    <p>The maintainers provide this tool with absolutely NO WARRANTY and aren't responsible for damage, data loss, broken features, or your phone entering its villain arc, to the fullest extent permitted by law.</p>
-    <p>Happy debloating, cutie~! May your phone survive your silly little experiments. . ♡(˃͈ દ ˂͈ ༶ )</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="claude" data-button="I understand, let’s continue" hidden>
-    <h3>✻ Before we start, one honest note</h3>
-    <p>This tool uses ADB to remove, disable or restrict apps on your phone. Most changes can be undone, but not all of them. A downloaded app loses its data when removed, and other changes can still break features or stop your phone starting properly.</p>
-    <p>I’d suggest backing up first and reading each item before you approve it. If you’re not sure what an app does, leaving it alone is a perfectly good choice.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="xda" data-button="I’ve read the thread" hidden>
-    <h3>▣ [WARNING] Read the first post before flashing opinions ▣</h3>
-    <p>This tool removes, disables or restricts apps through ADB. Features may break, app data may be lost and your phone may have startup trouble. Undo can’t restore everything. Make a backup first, and read your selections before you post “help, urgent”.</p>
-    <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
-  </section>
-  <section class="disclaimer" data-disclaimer="github" data-button="Approve changes" hidden>
-    <h3>⎇ Review changes before you merge ⎇</h3>
-    <p>This tool removes, disables or restricts apps through ADB. Features may break, app data may be lost and your phone may have startup trouble. Not every change can be reverted. Back up your phone and review each selection before applying it.</p>
     <p>This tool is provided with no warranty. To the fullest extent permitted by law, the maintainers are not responsible for damage, data loss or broken features.</p>
   </section>
   <div class="gate-actions">

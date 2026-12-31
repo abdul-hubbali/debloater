@@ -1508,4 +1508,42 @@
     $("updateMessage").textContent = "Debloater has stopped. Close this tab and start Debloater again.";
   });
   $("aboutBtn").addEventListener("click", () => $("aboutDialog").showModal());
+  async function showStore() {
+    const message = $("storeMessage");
+    const list = $("storeList");
+    list.textContent = "";
+    message.textContent = "Loading themes…";
+    try {
+      const data = await api("/api/catalog");
+      message.textContent = data.themes.length ? "" : "No themes are published yet.";
+      data.themes.forEach((theme) => {
+        const row = document.createElement("li");
+        const name = document.createElement("span");
+        const button = document.createElement("button");
+        name.textContent = theme.name;
+        button.type = "button";
+        button.className = theme.installed ? "btn small" : "btn small primary";
+        button.textContent = theme.installed ? "Remove" : "Install";
+        button.addEventListener("click", async () => {
+          button.disabled = true;
+          try {
+            await post(`/api/themes/${theme.installed ? "remove" : "install"}`, { id: theme.id });
+            await window.reloadThemes();
+            await showStore();
+          } catch (error) {
+            message.textContent = error.message || String(error);
+            button.disabled = false;
+          }
+        });
+        row.append(name, button);
+        list.append(row);
+      });
+    } catch (error) {
+      message.textContent = error.message || String(error);
+    }
+  }
+  $("moreThemes").addEventListener("click", () => {
+    $("themeStore").showModal();
+    showStore();
+  });
 })();
